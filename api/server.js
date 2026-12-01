@@ -18,7 +18,7 @@ app.use(cors({ origin: process.env.APP_ORIGIN ? process.env.APP_ORIGIN.split(','
 app.use(express.json({ limit: '32kb' }));
 
 async function initDb() {
-  if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL não configurada');
+  if (!process.env.DATABASE_URL) { console.warn('DATABASE_URL ainda não configurada; API aguardando conexão.'); return; }
   const sql = await fs.readFile(path.join(__dirname, 'schema.sql'), 'utf8');
   await pool.query(sql);
 }
@@ -43,6 +43,7 @@ app.get('/health', async (_req,res) => {
   try { await pool.query('SELECT 1'); res.json({ok:true,service:'AyBode API',database:'connected'}); }
   catch { res.status(503).json({ok:false,database:'unavailable'}); }
 });
+app.use('/api', (req,res,next) => { if (!process.env.DATABASE_URL) return res.status(503).json({error:'Banco de dados ainda não conectado.'}); next(); });
 app.post('/api/register/shop', async (req,res) => {
   const {email,password,fullName,phone,businessName,category,address,documentNumber,openingHours}=req.body||{};
   if (![email,password,fullName,phone,businessName,category,address].every(v=>clean(v)) || String(password).length<10) return res.status(400).json({error:'Preencha os campos obrigatórios. A senha deve ter pelo menos 10 caracteres.'});
@@ -109,4 +110,5 @@ app.patch('/api/admin/users/:id/status',auth(['admin']),async(req,res)=>{
   res.json(q.rows[0]);
 });
 app.use((err,_req,res,_next)=>{console.error(err);res.status(500).json({error:'Erro interno.'});});
-initDb().then(()=>app.listen(port,'0.0.0.0',()=>console.log('AyBode API pronta na porta '+port))).catch(e=>{console.error(e);process.exit(1);});
+initDb().catch(e=>console.error('Falha ao inicializar banco:',e));
+app.listen(port,'0.0.0.0',()=>console.log('AyBode API iniciada na porta '+port));
