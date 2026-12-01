@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#183b2b"><title>AyBode Delivery do Sertão</title>
+<style>
+:root{--green:#183b2b;--green2:#28583f;--cream:#fff8e9;--orange:#ef9d38;--ink:#20251f;--muted:#687269;--line:#e8e5da}
+*{box-sizing:border-box}body{margin:0;background:#f6f4ed;color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:var(--green);color:white;padding:22px max(20px,calc((100% - 1120px)/2));display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{display:flex;align-items:center;gap:12px}.goat{width:48px;height:48px;border-radius:16px;background:var(--orange);display:grid;place-items:center;font-size:29px}.brand strong{display:block;font-size:19px}.brand small{color:#d4e3d7}
+.pill{border:1px solid #91b29b;border-radius:99px;padding:7px 12px;font-size:12px;color:#e8f2e9}
+main{max-width:1120px;margin:30px auto;padding:0 20px}.hero{background:linear-gradient(120deg,#214b35,#122f23);color:white;border-radius:24px;padding:34px;display:grid;grid-template-columns:1.5fr 1fr;gap:20px;align-items:center;overflow:hidden}
+.hero h1{font-size:clamp(28px,4vw,44px);line-height:1.1;margin:0 0 12px}.hero p{color:#dce8de;margin:0 0 22px}.hero-art{text-align:center;font-size:100px;filter:drop-shadow(0 12px 10px #0004)}
+.btn{border:0;border-radius:12px;padding:12px 18px;background:var(--orange);color:#2c2418;font-weight:750;cursor:pointer}.btn.secondary{background:#e9efe9;color:var(--green);border:1px solid #d6e1d7}
+.section-head{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:30px 0 14px}.section-head h2{margin:0;font-size:22px}.section-head p{margin:0;color:var(--muted);font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.card{background:white;border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 4px 16px #172d1908}
+.shop-icon{height:100px;border-radius:14px;background:var(--cream);display:grid;place-items:center;font-size:46px;margin-bottom:14px}.card h3{margin:0 0 4px}.muted{color:var(--muted);font-size:14px}.tag{display:inline-block;background:#eef4ed;color:#2d5b3c;border-radius:99px;padding:4px 9px;font-size:12px;margin-top:9px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.panel{margin-top:22px;background:white;border:1px solid var(--line);border-radius:18px;padding:20px}
+input,select{width:100%;padding:12px;border:1px solid #d8ddd4;border-radius:10px;font:inherit;background:white}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.formgrid .wide{grid-column:1/-1}
+footer{max-width:1120px;margin:28px auto;padding:20px;color:var(--muted);font-size:13px;text-align:center}
+#notice{display:none;margin-top:14px;padding:12px;background:#edf5eb;border-radius:10px;color:#244c32}
+@media(max-width:700px){header{align-items:flex-start}.hero{grid-template-columns:1fr;padding:25px}.hero-art{font-size:72px}.grid{grid-template-columns:1fr}.formgrid{grid-template-columns:1fr}.formgrid .wide{grid-column:auto}.pill{display:none}}
+</style>
+</head>
+<body>
+<header><div class="brand"><div class="goat">🐐</div><div><strong>AyBode Delivery do Sertão</strong><small>O sabor e a praticidade da nossa terra</small></div></div><span class="pill">TAMBORIL DO PIAUÍ · PI</span></header>
+<main>
+<section class="hero"><div><h1>O delivery que tem a cara do nosso sertão.</h1><p>Encontre lojas, conheça produtos e prepare seu pedido em Tamboril do Piauí.</p><button class="btn" onclick="document.querySelector('#lojas').scrollIntoView({behavior:'smooth'})">Conhecer lojas</button></div><div class="hero-art" aria-hidden="true">🐐🛵</div></section>
+<div class="section-head" id="lojas"><div><h2>Lojas parceiras</h2><p>Espaço reservado para os estabelecimentos de Tamboril.</p></div></div>
+<section class="grid">
+<article class="card"><div class="shop-icon">🛒</div><h3>Mercados e mercearias</h3><div class="muted">Produtos do dia a dia, perto de você.</div><span class="tag">Categoria</span></article>
+<article class="card"><div class="shop-icon">🍔</div><h3>Lanches e refeições</h3><div class="muted">Comida boa para matar a fome.</div><span class="tag">Categoria</span></article>
+<article class="card"><div class="shop-icon">🥖</div><h3>Padarias e conveniência</h3><div class="muted">Pães, bebidas e itens rápidos.</div><span class="tag">Categoria</span></article>
+</section>
+<section class="panel"><h2 style="margin-top:0">Quero ser uma loja parceira</h2><p class="muted">Cadastre seu interesse. Nesta versão de demonstração, os dados não são enviados para um servidor.</p>
+<form id="partner" class="formgrid"><div><label for="store">Nome da loja</label><input id="store" required placeholder="Nome do estabelecimento"></div><div><label for="owner">Responsável</label><input id="owner" required placeholder="Seu nome"></div><div><label for="phone">WhatsApp</label><input id="phone" required placeholder="(89) 99999-9999"></div><div><label for="kind">Tipo de negócio</label><select id="kind"><option>Mercado</option><option>Lanchonete / restaurante</option><option>Padaria</option><option>Farmácia</option><option>Outro</option></select></div><div class="wide"><button class="btn" type="submit">Registrar interesse neste aparelho</button></div></form><div id="notice" role="status"></div></section>
+<section class="panel"><h2 style="margin-top:0">Acesso da equipe</h2><p class="muted">Os perfis de administrador, lojista e entregador serão ativados após a configuração segura do banco de dados e da autenticação.</p><div class="actions"><button class="btn secondary" onclick="alert('O painel administrativo será habilitado na próxima etapa, após configurar autenticação e banco de dados.')">Administrador</button><button class="btn secondary" onclick="alert('O acesso de lojista será habilitado após o cadastro e aprovação da loja.')">Lojista</button><button class="btn secondary" onclick="alert('O acesso de entregador será habilitado após configurar o cadastro e a logística.')">Entregador</button></div></section>
+</main>
+<footer>AyBode Delivery do Sertão · Tamboril do Piauí – PI<br>Versão inicial de demonstração. Não recebe pedidos nem pagamentos reais.</footer>
+<script>
+document.getElementById('partner').addEventListener('submit',function(e){e.preventDefault();const data={loja:document.getElementById('store').value,responsavel:document.getElementById('owner').value,whatsapp:document.getElementById('phone').value,tipo:document.getElementById('kind').value};try{const list=JSON.parse(localStorage.getItem('aybode_interesses')||'[]');list.push({...data,dataRegistro:new Date().toISOString()});localStorage.setItem('aybode_interesses',JSON.stringify(list));}catch(err){}const n=document.getElementById('notice');n.style.display='block';n.textContent='Interesse registrado somente neste navegador. Para receber inscrições de verdade, falta conectar o banco de dados.';this.reset();});
+</script>
+</body></html>
