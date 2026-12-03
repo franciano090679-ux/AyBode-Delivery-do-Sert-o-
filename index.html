@@ -23,7 +23,7 @@ img{max-width:100%;display:block}
 header{position:sticky;top:0;z-index:20;background:rgba(255,253,248,.94);backdrop-filter:blur(14px);border-bottom:1px solid rgba(238,230,217,.9)}
 .nav{height:82px;display:flex;align-items:center;justify-content:space-between;gap:24px}
 .brand{display:flex;align-items:center;gap:11px;min-width:0}
-.brand img{width:60px;height:60px;object-fit:cover;border-radius:17px;border:2px solid #ffe4a1;box-shadow:0 5px 14px #8b351b1a}
+.brand img{width:60px;height:60px;object-fit:contain;background:#fff;padding:2px;border-radius:17px;border:2px solid #ffe4a1;box-shadow:0 5px 14px #8b351b1a}
 .brand-name{font:900 21px/1 "Nunito",sans-serif;letter-spacing:-.04em;white-space:nowrap}
 .brand-name span{color:var(--red)}
 .brand small{display:block;margin-top:5px;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase}
@@ -85,14 +85,14 @@ section.content{padding:64px 0}
 .how-card h3{margin:15px 0 6px;font-size:18px}
 .how-card p{margin:0;color:var(--muted);font-size:13px}
 .partner-band{background:linear-gradient(120deg,#9e171e,#c72a2f);border-radius:25px;padding:32px 36px;color:white;display:flex;align-items:center;justify-content:space-between;gap:24px;position:relative;overflow:hidden}
-.partner-band:after{content:"🐐";position:absolute;right:210px;bottom:-34px;font-size:145px;opacity:.10;transform:rotate(-12deg)}
+.partner-band:after{content:none}
 .partner-band h2{font-size:30px;line-height:1.1;margin:0 0 8px}
 .partner-band p{margin:0;color:#ffe4dc;font-size:14px;max-width:570px}
 .partner-band .btn{position:relative;z-index:1;white-space:nowrap}
 footer{background:#241d18;color:#f7eddf;padding:38px 0 22px}
 .footergrid{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:30px}
 .footerbrand{display:flex;align-items:center;gap:12px}
-.footerbrand img{width:54px;height:54px;object-fit:cover;border-radius:15px}
+.footerbrand img{width:54px;height:54px;object-fit:contain;background:#fff;padding:2px;border-radius:15px}
 .footerbrand strong{font:900 19px "Nunito",sans-serif}
 .footerbrand small{display:block;color:#c6b8a6;font-size:11px}
 footer p,footer a{color:#c6b8a6;font-size:13px}
@@ -116,7 +116,7 @@ footer h4{margin:4px 0 12px;font-size:13px;color:#fff}
 .form-message{display:none;margin-top:12px;padding:12px;border-radius:11px;background:#edf5eb;color:#285338;font-size:13px}
 #mobileMenu{display:none}
 @media(max-width:900px){.navlinks{gap:15px}.location{display:none}.hero-grid{gap:18px}.category-grid{grid-template-columns:repeat(3,1fr)}.hero-art{min-height:340px}.hero-art img{height:350px}}
-@media(max-width:680px){.wrap{width:min(100% - 28px,560px)}.topline{font-size:10px}.nav{height:70px}.brand img{width:49px;height:49px;border-radius:14px}.brand-name{font-size:17px}.brand small{font-size:9px}.navlinks{display:none}.nav-actions .btn{display:none}#mobileMenu{display:grid}.hero{padding:32px 0 18px}.hero-grid{grid-template-columns:1fr;gap:8px}.hero h1{font-size:43px;margin-top:15px}.hero-copy{font-size:15px}.hero-art{min-height:265px;margin-top:0}.art-halo{width:260px}.hero-art img{height:270px;width:100%;max-width:340px}.art-stamp{right:4px;bottom:5px;padding:9px 12px}.quickbar{grid-template-columns:1fr;margin-top:16px}.quickitem{padding:12px 16px}.quickitem+.quickitem{border-left:0;border-top:1px solid var(--line)}section.content{padding:48px 0}.sectiontop{display:block}.searchbox{margin-top:16px;width:100%}.category-grid{grid-template-columns:repeat(2,1fr);gap:10px}.category{padding:15px 8px}.how-grid{grid-template-columns:1fr}.partner-band{display:block;padding:26px 22px}.partner-band h2{font-size:26px}.partner-band .btn{margin-top:18px}.partner-band:after{right:10px;font-size:110px}.footergrid{grid-template-columns:1fr 1fr}.footergrid>div:first-child{grid-column:1/-1}.copyright{display:block}.formgrid{grid-template-columns:1fr}.field.full{grid-column:auto}.modal{padding:21px}}
+@media(max-width:680px){.wrap{width:min(100% - 28px,560px)}.topline{font-size:10px}.nav{height:70px}.brand img{width:49px;height:49px;border-radius:14px}.brand-name{font-size:17px}.brand small{font-size:9px}.navlinks{display:none}.nav-actions .btn{display:none}#mobileMenu{display:grid}.hero{padding:32px 0 18px}.hero-grid{grid-template-columns:1fr;gap:8px}.hero h1{font-size:43px;margin-top:15px}.hero-copy{font-size:15px}.hero-art{min-height:265px;margin-top:0}.art-halo{width:260px}.hero-art img{height:270px;width:100%;max-width:340px}.art-stamp{right:4px;bottom:5px;padding:9px 12px}.quickbar{grid-template-columns:1fr;margin-top:16px}.quickitem{padding:12px 16px}.quickitem+.quickitem{border-left:0;border-top:1px solid var(--line)}section.content{padding:48px 0}.sectiontop{display:block}.searchbox{margin-top:16px;width:100%}.category-grid{grid-template-columns:repeat(2,1fr);gap:10px}.category{padding:15px 8px}.how-grid{grid-template-columns:1fr}.partner-band{display:block;padding:26px 22px}.partner-band h2{font-size:26px}.partner-band .btn{margin-top:18px}.partner-band:after{content:none}.footergrid{grid-template-columns:1fr 1fr}.footergrid>div:first-child{grid-column:1/-1}.copyright{display:block}.formgrid{grid-template-columns:1fr}.field.full{grid-column:auto}.modal{padding:21px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important}}
 </style>
 </head>
@@ -125,7 +125,7 @@ footer h4{margin:4px 0 12px;font-size:13px;color:#fff}
 <header>
   <div class="wrap nav">
     <a class="brand" href="#inicio" aria-label="AyBode Delivery do Sertão, início">
-      <img src="/assets/aybode-mascote.webp" alt="Mascote bode entregador AyBode">
+      <img src="/assets/aybode-identidade.jpg?v=2" alt="Mascote bode entregador AyBode">
       <div><div class="brand-name"><span>Ay</span>Bode</div><small>Delivery do Sertão</small></div>
     </a>
     <nav class="navlinks" aria-label="Navegação principal">
@@ -154,7 +154,7 @@ footer h4{margin:4px 0 12px;font-size:13px;color:#fff}
       </div>
       <div class="hero-art" aria-label="Mascote oficial do AyBode Delivery do Sertão">
         <div class="art-halo"></div>
-        <img src="/assets/aybode-mascote.webp" alt="Bode entregador AyBode com uniforme vermelho e mochila térmica">
+        <img src="/assets/aybode-identidade.jpg?v=2" alt="Bode entregador AyBode com uniforme vermelho e mochila térmica">
         <div class="art-stamp"><strong>É daqui!</strong> Feito para o nosso Sertão</div>
       </div>
     </div>
@@ -216,7 +216,7 @@ footer h4{margin:4px 0 12px;font-size:13px;color:#fff}
 <footer>
   <div class="wrap">
     <div class="footergrid">
-      <div><div class="footerbrand"><img src="/assets/aybode-mascote.webp" alt=""><div><strong>AyBode Delivery do Sertão</strong><small>Comida boa, na sua porta!</small></div></div><p>Uma plataforma para fortalecer o comércio local e facilitar o dia a dia de Tamboril do Piauí.</p></div>
+      <div><div class="footerbrand"><img src="/assets/aybode-identidade.jpg?v=2" alt=""><div><strong>AyBode Delivery do Sertão</strong><small>Comida boa, na sua porta!</small></div></div><p>Uma plataforma para fortalecer o comércio local e facilitar o dia a dia de Tamboril do Piauí.</p></div>
       <div><h4>Navegue</h4><div class="footerlinks"><a href="#inicio">Início</a><a href="#categorias">Categorias</a><a href="#lojas">Lojas parceiras</a><a href="#como-funciona">Como funciona</a></div></div>
       <div><h4>Participe</h4><div class="footerlinks"><a href="#" data-modal="parceiro">Seja uma loja parceira</a><a href="#" data-modal="parceiro">Seja entregador</a><a href="#" data-modal="login">Acesso da equipe</a></div></div>
     </div>
