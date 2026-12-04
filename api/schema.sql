@@ -1,7 +1,8 @@
 CREATE TABLE IF NOT EXISTS users (
   id BIGSERIAL PRIMARY KEY,
   email TEXT NOT NULL UNIQUE,
-  password_hash TEXT NOT NULL,
+  password_hash TEXT,
+  auth_user_id UUID UNIQUE REFERENCES auth.users(id) ON DELETE CASCADE,
   role TEXT NOT NULL,
   full_name TEXT NOT NULL,
   phone TEXT NOT NULL,
@@ -9,6 +10,24 @@ CREATE TABLE IF NOT EXISTS users (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS auth_user_id UUID;
+ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL;
+DO $
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'users_auth_user_id_fkey'
+      AND conrelid = 'public.users'::regclass
+  ) THEN
+    ALTER TABLE users
+      ADD CONSTRAINT users_auth_user_id_fkey
+      FOREIGN KEY (auth_user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+  END IF;
+END $;
+CREATE UNIQUE INDEX IF NOT EXISTS users_auth_user_id_uidx
+  ON users(auth_user_id) WHERE auth_user_id IS NOT NULL;
+
 ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
 ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('admin','lojista','entregador','cliente'));
 ALTER TABLE users DROP CONSTRAINT IF EXISTS users_status_check;
