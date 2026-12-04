@@ -248,6 +248,43 @@ app.get('/api/orders', auth(), async (req, res) => {
   res.json(q.rows);
 });
 
+app.patch('/api/orders/:id/payment-status', auth(['admin','lojista']), async (req, res) => {
+  const next = clean(req.body?.paymentStatus);
+  if (!['paid','pending'].includes(next)) return res.status(400).json({ error:'Situação de recebimento inválida.' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const q = await client.query(`SELECT o.*,s.user_id AS shop_owner
+      FROM orders o JOIN shops s ON s.id=o.shop_id
+      WHERE o.id=$1 FOR UPDATE OF o`, [req.params.id]);
+    if (!q.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error:'Pedido não encontrado.' });
+    }
+    const order = q.rows[0];
+    const isShopOwner = req.user.role === 'lojista' && String(order.shop_owner) === String(req.user.id);
+    if (req.user.role === 'lojista' && !isShopOwner) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error:'Você não pode atualizar o recebimento deste pedido.' });
+    }
+    const updated = await client.query(
+      'UPDATE orders SET payment_status=$1,updated_at=NOW() WHERE id=$2 RETURNING *',
+      [next, req.params.id]
+    );
+    await client.query(
+      'INSERT INTO audit_log(actor_user_id,action,entity,entity_id) VALUES($1,$2,$3,$4)',
+      [req.user.id, 'payment_status:' + next, 'order', req.params.id]
+    );
+    await client.query('COMMIT');
+    res.json(updated.rows[0]);
+  } catch {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error:'Falha ao atualizar o recebimento.' });
+  } finally {
+    client.release();
+  }
+});
+
 app.patch('/api/orders/:id/status', auth(['admin','lojista','entregador']), async (req, res) => {
   const next = clean(req.body?.status);
   const allowed = ['confirmed','preparing','ready_for_pickup','out_for_delivery','delivered','cancelled'];
