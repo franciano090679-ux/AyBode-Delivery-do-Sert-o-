@@ -107,6 +107,10 @@ footer{text-align:center;color:var(--mut);font-size:.85rem;padding:18px 18px 30p
 .dashboard-product button,.available-order button{margin-top:8px;border:1px solid var(--vin);background:#fff;color:var(--vin);padding:8px 12px;border-radius:9px;font-weight:700}
 
 
+.pix-key-panel{margin:10px 0;padding:12px;border:1px solid #eadfce;border-radius:12px;background:#fffaf2}
+.pix-key-panel p{margin:6px 0;font-size:.92rem}
+.pix-key-panel small{display:block;margin-top:6px}
+.payment-method-active{font-weight:700;padding:8px 0}
 .payment-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .payment-tabs button{border:1px solid var(--vin);background:#fff;color:var(--vin);padding:9px 13px;border-radius:999px;font-weight:700}
 .payment-tabs button[aria-pressed="true"]{background:var(--vin);color:#fff}
@@ -161,6 +165,12 @@ footer{text-align:center;color:var(--mut);font-size:.85rem;padding:18px 18px 30p
             <select id="paymentMethod">
               <option value="pix" selected>Pix</option>
             </select>
+            <div class="pix-key-panel">
+              <strong>Pagamento somente por Pix</strong>
+              <p>Depois de confirmar o pedido, faça o Pix para a chave CPF cadastrada no Itaú. A chave fica oculta na tela; use o botão para copiar.</p>
+              <button type="button" id="copyPixKey" class="secondary-action">Copiar chave Pix</button>
+              <small id="pixCopyMessage" role="status"></small>
+            </div>
           </label>
           <button class="btn" type="submit">Confirmar pedido</button>
         </form>
@@ -967,6 +977,15 @@ document.querySelectorAll("[data-payment-filter]").forEach(button => {
 });
 
 document.getElementById("refreshAdminDispatch")?.addEventListener("click", loadAdminDispatch);
+document.getElementById("copyPixKey")?.addEventListener("click", async () => {
+  const message = document.getElementById("pixCopyMessage");
+  try {
+    await navigator.clipboard.writeText("28780440886");
+    message.textContent = "Chave Pix copiada. Confira o nome do recebedor no aplicativo do banco antes de pagar.";
+  } catch (_error) {
+    message.textContent = "Não foi possível copiar automaticamente neste aparelho. Tente novamente pelo navegador.";
+  }
+});
 document.getElementById("showShopForm").addEventListener("click", () => {
   document.getElementById("shopApplyForm").hidden = false;
   document.getElementById("courierApplyForm").hidden = true;
