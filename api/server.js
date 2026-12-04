@@ -40,7 +40,7 @@ function auth(roles = []) {
     try {
       if (!process.env.JWT_SECRET) return res.status(503).json({ error: 'Autenticação ainda não configurada.' });
       const raw = req.headers.authorization || '';
-      const decoded = jwt.verify(raw.replace(/^Bearer\\s+/i, ''), process.env.JWT_SECRET);
+      const decoded = jwt.verify(raw.replace(/^Bearer\s+/i, ''), process.env.JWT_SECRET);
       const result = await pool.query('SELECT id,email,role,full_name,status FROM users WHERE id=$1', [decoded.sub]);
       if (!result.rowCount || result.rows[0].status !== 'approved') return res.status(403).json({ error: 'Conta pendente ou bloqueada.' });
       req.user = result.rows[0];
