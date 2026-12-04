@@ -259,8 +259,8 @@ app.post('/api/orders', auth(['cliente']), async (req, res) => {
   if (!id || !Array.isArray(items) || !items.length || !clean(deliveryAddress)) {
     return res.status(400).json({ error: 'Informe loja, itens e endereço de entrega.' });
   }
-  const method = paymentMethod || 'cash';
-  if (!['cash','pix','card_on_delivery'].includes(method)) {
+  const method = paymentMethod || 'pix';
+  if (method !== 'pix') {
     return res.status(400).json({ error: 'Forma de pagamento inválida.' });
   }
   const safeItems = items.map(item => ({
@@ -303,6 +303,34 @@ app.patch('/api/orders/:id/payment-status', auth(['admin','lojista']), async (re
     p_payment_status: paymentStatus
   });
   if (error) return fail(res, error, 'Não foi possível atualizar o recebimento.');
+  return res.json(data);
+});
+
+app.get('/api/admin/dispatch-orders', auth(['admin']), async (req, res) => {
+  const { data, error } = await req.supabase.from('orders')
+    .select('id,total,delivery_address,status,created_at')
+    .eq('status', 'ready_for_pickup')
+    .is('courier_id', null)
+    .order('created_at');
+  if (error) return fail(res, error, 'Não foi possível carregar pedidos para distribuição.');
+  return res.json(data || []);
+});
+
+app.get('/api/admin/couriers', auth(['admin']), async (req, res) => {
+  const { data, error } = await req.supabase.rpc('admin_list_couriers');
+  if (error) return fail(res, error, 'Não foi possível carregar entregadores aprovados.');
+  return res.json(data || []);
+});
+
+app.patch('/api/admin/orders/:id/assign-courier', auth(['admin']), async (req, res) => {
+  const orderId = numericId(req.params.id);
+  const courierId = numericId(req.body?.courierId);
+  if (!orderId || !courierId) return res.status(400).json({ error: 'Pedido e entregador são obrigatórios.' });
+  const { data, error } = await req.supabase.rpc('admin_assign_delivery', {
+    p_order_id: orderId,
+    p_courier_id: courierId
+  });
+  if (error) return fail(res, error, 'Não foi possível atribuir a entrega.');
   return res.json(data);
 });
 
