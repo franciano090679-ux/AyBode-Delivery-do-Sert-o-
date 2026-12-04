@@ -297,10 +297,10 @@ footer{text-align:center;color:var(--mut);font-size:.85rem;padding:18px 18px 30p
           </select>
         </label>
         <button type="button" id="saveCourierAvailability">Atualizar disponibilidade</button>
-        <h5>Pedidos prontos para retirada</h5>
-        <button type="button" id="refreshCourierOrders" class="secondary-action">Atualizar lista</button>
-        <div id="availableOrders"></div>
-        <h5>Minhas entregas em andamento</h5><div id="myDeliveries"></div>
+        <h5>Entregas liberadas pelo administrador</h5>
+        <p>Você só receberá pedidos depois que o administrador escolher seu cadastro.</p>
+        <button type="button" id="refreshCourierOrders" class="secondary-action">Atualizar minhas entregas</button>
+        <div id="myDeliveries"></div>
         <p id="courierDashboardMessage" role="status"></p>
       </div>
       <p id="rolePanelMessage"></p>
@@ -584,19 +584,16 @@ async function loadShopOrders() {
   } catch (error) { target.replaceChildren(element("p", "", error.message)); }
 }
 async function loadCourierDashboard() {
-  const target = document.getElementById("availableOrders");
   const mine = document.getElementById("myDeliveries");
-  target.replaceChildren(element("p", "", "Carregando entregas disponíveis..."));
-  mine.replaceChildren(element("p", "", "Carregando suas entregas..."));
+  mine.replaceChildren(element("p", "", "Carregando entregas liberadas pelo administrador..."));
   try {
-    const [orders, myOrders] = await Promise.all([
-      apiRequest("/api/courier/available-orders"),
-      apiRequest("/api/orders")
-    ]);
-    target.replaceChildren();
+    const myOrders = await apiRequest("/api/orders");
     mine.replaceChildren();
     const activeMine = myOrders.filter(order => order.status === "out_for_delivery");
-    if (!activeMine.length) mine.append(element("p", "", "Você não tem entrega em andamento."));
+    if (!activeMine.length) {
+      mine.append(element("p", "", "Nenhuma entrega foi atribuída a você ainda. Quando o administrador escolher seu cadastro, o pedido aparecerá aqui."));
+      return;
+    }
     for (const order of activeMine) {
       const row = element("div", "available-order");
       row.append(element("strong", "", "Pedido #" + order.id + " · " + money(order.total)));
@@ -619,139 +616,8 @@ async function loadCourierDashboard() {
       row.append(delivered);
       mine.append(row);
     }
-    if (!orders.length) {
-      target.append(element("p", "", "Não há pedidos prontos para retirada neste momento."));
-      return;
-    }
-    for (const order of orders) {
-      const row = element("div", "available-order");
-      row.append(element("strong", "", "Pedido #" + order.id + " · " + money(order.total)));
-      row.append(element("p", "", order.delivery_address));
-      const accept = element("button", "", "Aceitar entrega");
-      accept.type = "button";
-      accept.addEventListener("click", async () => {
-        accept.disabled = true;
-        try {
-          await apiRequest("/api/courier/orders/" + order.id + "/accept", { method: "POST", body: "{}" });
-          document.getElementById("courierDashboardMessage").textContent = "Entrega aceita. Boa rota!";
-          await loadCourierDashboard();
-        } catch (error) {
-          document.getElementById("courierDashboardMessage").textContent = error.message;
-          accept.disabled = false;
-        }
-      });
-      row.append(accept);
-      target.append(row);
-    }
   } catch (error) {
-    target.replaceChildren(element("p", "", error.message));
-    mine.replaceChildren();
-  }
-}
-async function loadAdminDispatch() {
-  const list = document.getElementById("adminDispatchList");
-  if (!list) return;
-  list.replaceChildren(element("p", "", "Carregando pedidos e entregadores..."));
-  try {
-    const [orders, couriers] = await Promise.all([
-      apiRequest("/api/admin/dispatch-orders"),
-      apiRequest("/api/admin/couriers")
-    ]);
-    list.replaceChildren();
-    if (!orders.length) {
-      list.append(element("p", "", "Não há pedidos prontos aguardando escolha de entregador."));
-      return;
-    }
-    for (const order of orders) {
-      const row = element("div", "admin-row");
-      const details = element("div");
-      details.append(element("strong", "", "Pedido #" + order.id + " · " + money(order.total)));
-      details.append(element("small", "", order.delivery_address || "Endereço não informado"));
-      row.append(details);
-      const controls = element("div", "admin-buttons");
-      const select = document.createElement("select");
-      select.setAttribute("aria-label", "Escolher entregador para o pedido " + order.id);
-      select.append(new Option("Selecione o entregador", ""));
-      for (const courier of couriers) {
-        const label = (courier.full_name || courier.email) + " · " + (courier.vehicle_type || "Veículo não informado") + " · " + (courier.availability || "offline");
-        select.append(new Option(label, String(courier.courier_id)));
-      }
-      const assign = element("button", "", "Liberar entrega");
-      assign.type = "button";
-      assign.disabled = couriers.length === 0;
-      assign.addEventListener("click", async () => {
-        if (!select.value) { alert("Escolha um entregador antes de liberar."); return; }
-        assign.disabled = true;
-        try {
-          await apiRequest("/api/admin/orders/" + order.id + "/assign-courier", {
-            method: "PATCH",
-            body: JSON.stringify({ courierId: Number(select.value) })
-          });
-          document.getElementById("courierDashboardMessage")?.replaceChildren();
-          await loadAdminDispatch();
-        } catch (error) { alert(error.message); assign.disabled = false; }
-      });
-      controls.append(select, assign);
-      row.append(controls);
-      list.append(row);
-    }
-    if (!couriers.length) list.append(element("p", "", "Ainda não há entregadores aprovados. Aprove um cadastro acima para poder escolhê-lo."));
-  } catch (error) {
-    list.replaceChildren(element("p", "", error.message));
-  }
-}
-async function loadAdminRegistrations() {
-  const list = document.getElementById("adminList");
-  list.replaceChildren(element("p", "", "Carregando cadastros..."));
-  try {
-    const rows = await apiRequest("/api/admin/registrations");
-    list.replaceChildren();
-    if (!rows.length) {
-      list.append(element("p", "", "Ainda não há cadastros para analisar."));
-      return;
-    }
-    const roleLabels = { cliente: "Cliente", lojista: "Lojista", entregador: "Entregador" };
-    const statusLabels = { pending: "Pendente", approved: "Aprovado", blocked: "Bloqueado" };
-    for (const user of rows) {
-      const row = element("div", "admin-row");
-      const details = element("div");
-      details.append(element("strong", "", user.full_name || user.email));
-      details.append(element("small", "", user.email + " · " + (roleLabels[user.role] || user.role) + " · " + (statusLabels[user.status] || user.status)));
-      row.append(details);
-      const buttons = element("div", "admin-buttons");
-      if (user.status !== "approved") {
-        const approve = element("button", "", "Aprovar");
-        approve.type = "button";
-        approve.addEventListener("click", async () => {
-          approve.disabled = true;
-          try {
-            await apiRequest("/api/admin/users/" + user.id + "/status", {
-              method: "PATCH", body: JSON.stringify({ status: "approved" })
-            });
-            await loadAdminRegistrations();
-          } catch (error) { alert(error.message); approve.disabled = false; }
-        });
-        buttons.append(approve);
-      }
-      if (user.status !== "blocked") {
-        const block = element("button", "secondary", "Bloquear");
-        block.type = "button";
-        block.addEventListener("click", async () => {
-          block.disabled = true;
-          try {
-            await apiRequest("/api/admin/users/" + user.id + "/status", {
-              method: "PATCH", body: JSON.stringify({ status: "blocked" })
-            });
-            await loadAdminRegistrations();
-          } catch (error) { alert(error.message); block.disabled = false; }
-        });
-        buttons.append(block);
-      }
-      row.append(buttons);
-      list.append(row);
-    }
-  } catch (error) {
-    list.replaceChildren(element("p", "", error.message));
+    mine.replaceChildren(element("p", "", error.message));
   }
 }
 function money(value) {
