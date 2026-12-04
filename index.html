@@ -48,7 +48,7 @@ footer{text-align:center;color:var(--mut);font-size:.85rem;padding:18px 18px 30p
 .auth-form label{display:grid;gap:6px;font-weight:700;font-size:.92rem}
 .auth-form input{width:100%;padding:13px 14px;border:1px solid #d9cdbd;border-radius:11px;font:inherit;background:#fff;color:var(--txt)}
 .auth-form input:focus{outline:3px solid rgba(155,27,31,.18);border-color:var(--vin)}
-.auth-form .btn{border:0;cursor:pointer;font:700 1rem inherit;margin-top:4px}
+.auth-form .btn{border:0;cursor:pointer;font-family:inherit;font-size:1rem;margin-top:4px}
 .auth-message{min-height:24px;margin-top:14px;color:var(--mut);font-size:.94rem}
 .auth-message.error{color:#a11d24}
 .account-panel{margin-top:16px;padding:16px;border-radius:14px;background:var(--areia);border:1px solid #eadfce}
@@ -171,11 +171,18 @@ async function loadProfile(email) {
     .eq("email", email.toLowerCase())
     .maybeSingle();
   if (error || !data) {
-    showMessage("A autenticação foi feita, mas o perfil ainda não apareceu. Aguarde um instante e tente entrar novamente.", true);
+    await supabase.auth.signOut();
+    showMessage("Não foi possível localizar seu perfil. Tente novamente mais tarde.", true);
     return;
   }
   if (data.status !== "approved") {
-    showMessage("Seu cadastro está aguardando confirmação ou aprovação. Consulte seu e-mail e tente novamente.", true);
+    authTabs.hidden = true;
+    loginForm.hidden = true;
+    signupForm.hidden = true;
+    accountPanel.hidden = false;
+    document.getElementById("accountName").textContent = "Acesso pendente";
+    document.getElementById("accountDetails").textContent = "Seu cadastro ainda precisa de confirmação ou aprovação. Você pode sair e tentar novamente depois."; 
+    showMessage("Seu cadastro está aguardando confirmação ou aprovação.", true);
     return;
   }
   showAccount(data);
