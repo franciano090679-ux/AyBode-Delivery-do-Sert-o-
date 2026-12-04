@@ -227,6 +227,7 @@ footer{text-align:center;color:var(--mut);font-size:.85rem;padding:18px 18px 30p
           <button type="submit">Enviar cadastro de entregador</button>
         </form>
         <p id="applicationMessage" role="status"></p>
+        <div id="customerOrders"><h4>Meus pedidos</h4><div id="customerOrdersList"></div></div>
       </div>
       <div id="adminPanel" hidden>
         <h4>Cadastros da plataforma</h4>
@@ -250,6 +251,7 @@ footer{text-align:center;color:var(--mut);font-size:.85rem;padding:18px 18px 30p
           <button type="submit">Adicionar produto</button>
         </form>
         <div id="myProducts"></div>
+        <h5>Pedidos da minha loja</h5><div id="shopOrders"></div>
         <p id="shopDashboardMessage" role="status"></p>
       </div>
       <div id="courierDashboard" hidden>
@@ -264,6 +266,7 @@ footer{text-align:center;color:var(--mut);font-size:.85rem;padding:18px 18px 30p
         <h5>Pedidos prontos para retirada</h5>
         <button type="button" id="refreshCourierOrders" class="secondary-action">Atualizar lista</button>
         <div id="availableOrders"></div>
+        <h5>Minhas entregas em andamento</h5><div id="myDeliveries"></div>
         <p id="courierDashboardMessage" role="status"></p>
       </div>
       <p id="rolePanelMessage"></p>
@@ -337,6 +340,7 @@ function showAccount(profile) {
   if (profile.role === "admin") loadAdminRegistrations();
   if (profile.role === "lojista") loadShopDashboard();
   if (profile.role === "entregador") loadCourierDashboard();
+  if (profile.role === "cliente") loadCustomerOrders();
 }
 async function loadProfile(email) {
   const { data, error } = await supabase
@@ -387,6 +391,7 @@ async function loadShopDashboard() {
     document.getElementById("shopOpenToggle").checked = currentShop.is_open === true;
     document.getElementById("shopHoursValue").value = currentShop.opening_hours || "";
     await loadMyProducts();
+    await loadShopOrders();
   } catch (error) { message.textContent = error.message; }
 }
 async function loadMyProducts() {
@@ -419,12 +424,111 @@ async function loadMyProducts() {
     }
   } catch (error) { target.replaceChildren(element("p", "", error.message)); }
 }
+async function loadCustomerOrders() {
+  const target = document.getElementById("customerOrdersList");
+  target.replaceChildren(element("p", "", "Carregando pedidos..."));
+  try {
+    const orders = await apiRequest("/api/orders");
+    target.replaceChildren();
+    if (!orders.length) {
+      target.append(element("p", "", "Você ainda não fez pedidos."));
+      return;
+    }
+    const labels = {
+      pending: "Aguardando confirmação da loja",
+      confirmed: "Pedido confirmado",
+      preparing: "Em preparação",
+      ready_for_pickup: "Pronto para retirada",
+      out_for_delivery: "Saiu para entrega",
+      delivered: "Entregue",
+      cancelled: "Cancelado"
+    };
+    for (const order of orders) {
+      const row = element("div", "dashboard-product");
+      row.append(element("strong", "", "Pedido #" + order.id + " · " + money(order.total)));
+      row.append(element("p", "", labels[order.status] || order.status));
+      target.append(row);
+    }
+  } catch (error) { target.replaceChildren(element("p", "", error.message)); }
+}
+async function loadShopOrders() {
+  const target = document.getElementById("shopOrders");
+  target.replaceChildren(element("p", "", "Carregando pedidos..."));
+  try {
+    const orders = await apiRequest("/api/orders");
+    target.replaceChildren();
+    const active = orders.filter(order => !["delivered","cancelled"].includes(order.status));
+    if (!active.length) {
+      target.append(element("p", "", "Nenhum pedido em andamento."));
+      return;
+    }
+    const next = {
+      pending: ["confirmed","Confirmar pedido"],
+      confirmed: ["preparing","Iniciar preparo"],
+      preparing: ["ready_for_pickup","Marcar pronto para retirada"]
+    };
+    for (const order of active) {
+      const row = element("div", "dashboard-product");
+      row.append(element("strong", "", "Pedido #" + order.id + " · " + money(order.total)));
+      row.append(element("p", "", order.delivery_address + " · " + order.status));
+      if (next[order.status]) {
+        const [status, label] = next[order.status];
+        const action = element("button", "", label);
+        action.type = "button";
+        action.addEventListener("click", async () => {
+          action.disabled = true;
+          try {
+            await apiRequest("/api/orders/" + order.id + "/status", {
+              method: "PATCH", body: JSON.stringify({ status })
+            });
+            await loadShopOrders();
+          } catch (error) {
+            document.getElementById("shopDashboardMessage").textContent = error.message;
+            action.disabled = false;
+          }
+        });
+        row.append(action);
+      }
+      target.append(row);
+    }
+  } catch (error) { target.replaceChildren(element("p", "", error.message)); }
+}
 async function loadCourierDashboard() {
   const target = document.getElementById("availableOrders");
-  target.replaceChildren(element("p", "", "Carregando entregas..."));
+  const mine = document.getElementById("myDeliveries");
+  target.replaceChildren(element("p", "", "Carregando entregas disponíveis..."));
+  mine.replaceChildren(element("p", "", "Carregando suas entregas..."));
   try {
-    const orders = await apiRequest("/api/courier/available-orders");
+    const [orders, myOrders] = await Promise.all([
+      apiRequest("/api/courier/available-orders"),
+      apiRequest("/api/orders")
+    ]);
     target.replaceChildren();
+    mine.replaceChildren();
+    const activeMine = myOrders.filter(order => order.status === "out_for_delivery");
+    if (!activeMine.length) mine.append(element("p", "", "Você não tem entrega em andamento."));
+    for (const order of activeMine) {
+      const row = element("div", "available-order");
+      row.append(element("strong", "", "Pedido #" + order.id + " · " + money(order.total)));
+      row.append(element("p", "", order.delivery_address));
+      const delivered = element("button", "", "Marcar como entregue");
+      delivered.type = "button";
+      delivered.addEventListener("click", async () => {
+        delivered.disabled = true;
+        try {
+          await apiRequest("/api/orders/" + order.id + "/status", {
+            method: "PATCH", body: JSON.stringify({ status: "delivered", note: "Entrega concluída" })
+          });
+          document.getElementById("courierDashboardMessage").textContent = "Entrega finalizada.";
+          await loadCourierDashboard();
+        } catch (error) {
+          document.getElementById("courierDashboardMessage").textContent = error.message;
+          delivered.disabled = false;
+        }
+      });
+      row.append(delivered);
+      mine.append(row);
+    }
     if (!orders.length) {
       target.append(element("p", "", "Não há pedidos prontos para retirada neste momento."));
       return;
@@ -449,60 +553,9 @@ async function loadCourierDashboard() {
       row.append(accept);
       target.append(row);
     }
-  } catch (error) { target.replaceChildren(element("p", "", error.message)); }
-}
-async function loadAdminRegistrations() {
-  const list = document.getElementById("adminList");
-  list.replaceChildren(element("p", "", "Carregando cadastros..."));
-  try {
-    const rows = await apiRequest("/api/admin/registrations");
-    list.replaceChildren();
-    if (!rows.length) {
-      list.append(element("p", "", "Ainda não há cadastros para analisar."));
-      return;
-    }
-    const roleLabels = { cliente: "Cliente", lojista: "Lojista", entregador: "Entregador" };
-    const statusLabels = { pending: "Pendente", approved: "Aprovado", blocked: "Bloqueado" };
-    for (const user of rows) {
-      const row = element("div", "admin-row");
-      const details = element("div");
-      details.append(element("strong", "", user.full_name || user.email));
-      details.append(element("small", "", user.email + " · " + (roleLabels[user.role] || user.role) + " · " + (statusLabels[user.status] || user.status)));
-      row.append(details);
-      const buttons = element("div", "admin-buttons");
-      if (user.status !== "approved") {
-        const approve = element("button", "", "Aprovar");
-        approve.type = "button";
-        approve.addEventListener("click", async () => {
-          approve.disabled = true;
-          try {
-            await apiRequest("/api/admin/users/" + user.id + "/status", {
-              method: "PATCH", body: JSON.stringify({ status: "approved" })
-            });
-            await loadAdminRegistrations();
-          } catch (error) { alert(error.message); approve.disabled = false; }
-        });
-        buttons.append(approve);
-      }
-      if (user.status !== "blocked") {
-        const block = element("button", "secondary", "Bloquear");
-        block.type = "button";
-        block.addEventListener("click", async () => {
-          block.disabled = true;
-          try {
-            await apiRequest("/api/admin/users/" + user.id + "/status", {
-              method: "PATCH", body: JSON.stringify({ status: "blocked" })
-            });
-            await loadAdminRegistrations();
-          } catch (error) { alert(error.message); block.disabled = false; }
-        });
-        buttons.append(block);
-      }
-      row.append(buttons);
-      list.append(row);
-    }
   } catch (error) {
-    list.replaceChildren(element("p", "", error.message));
+    target.replaceChildren(element("p", "", error.message));
+    mine.replaceChildren();
   }
 }
 function money(value) {
@@ -680,6 +733,7 @@ document.getElementById("saveShopStatus").addEventListener("click", async () => 
     });
     message.textContent = "Situação da loja atualizada.";
     await loadShops();
+    if (currentSession) await loadCustomerOrders();
   } catch (error) { message.textContent = error.message; }
 });
 document.getElementById("productForm").addEventListener("submit", async (event) => {
