@@ -291,6 +291,21 @@ app.get('/api/orders', auth(), async (req, res) => {
   return res.json(data || []);
 });
 
+app.patch('/api/orders/:id/payment-status', auth(['admin','lojista']), async (req, res) => {
+  const orderId = numericId(req.params.id);
+  if (!orderId) return res.status(400).json({ error: 'Pedido inválido.' });
+  const paymentStatus = clean(req.body?.paymentStatus);
+  if (!['paid','pending'].includes(paymentStatus)) {
+    return res.status(400).json({ error: 'Situação de recebimento inválida.' });
+  }
+  const { data, error } = await req.supabase.rpc('set_order_payment_status', {
+    p_order_id: orderId,
+    p_payment_status: paymentStatus
+  });
+  if (error) return fail(res, error, 'Não foi possível atualizar o recebimento.');
+  return res.json(data);
+});
+
 app.patch('/api/orders/:id/status', auth(['admin','lojista','entregador']), async (req, res) => {
   const orderId = numericId(req.params.id);
   if (!orderId) return res.status(400).json({ error: 'Pedido inválido.' });
