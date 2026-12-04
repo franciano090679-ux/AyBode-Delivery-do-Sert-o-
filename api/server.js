@@ -189,16 +189,6 @@ app.get('/api/my/shop/products', auth(['lojista']), async (req, res) => {
   return res.json(data || []);
 });
 
-app.get('/api/courier/available-orders', auth(['entregador']), async (req, res) => {
-  const { data, error } = await req.supabase.from('orders')
-    .select('id,shop_id,status,total,delivery_address,created_at')
-    .eq('status', 'ready_for_pickup')
-    .is('courier_id', null)
-    .order('created_at');
-  if (error) return fail(res, error, 'Não foi possível carregar as entregas disponíveis.');
-  return res.json(data || []);
-});
-
 // Store owners can manage only products belonging to their own approved shop.
 app.post('/api/shops/:id/products', auth(['lojista']), async (req, res) => {
   const shopId = numericId(req.params.id);
@@ -343,14 +333,6 @@ app.patch('/api/orders/:id/status', auth(['admin','lojista','entregador']), asyn
     p_note: clean(req.body?.note) || null
   });
   if (error) return fail(res, error, 'Não foi possível atualizar o pedido.');
-  return res.json(data);
-});
-
-app.post('/api/courier/orders/:id/accept', auth(['entregador']), async (req, res) => {
-  const orderId = numericId(req.params.id);
-  if (!orderId) return res.status(400).json({ error: 'Pedido inválido.' });
-  const { data, error } = await req.supabase.rpc('accept_delivery', { p_order_id: orderId });
-  if (error) return fail(res, error, 'Não foi possível aceitar a entrega.');
   return res.json(data);
 });
 
