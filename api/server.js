@@ -163,6 +163,42 @@ app.post('/api/register/courier', auth(['cliente']), async (req, res) => {
   });
 });
 
+app.get('/api/my/shop', auth(['lojista']), async (req, res) => {
+  const { data, error } = await req.supabase.rpc('get_my_shop');
+  if (error) return fail(res, error, 'Não foi possível carregar sua loja.');
+  return res.json(data);
+});
+
+app.patch('/api/my/shop', auth(['lojista']), async (req, res) => {
+  const { data, error } = await req.supabase.rpc('set_my_shop_status', {
+    p_is_open: req.body?.isOpen === true,
+    p_opening_hours: clean(req.body?.openingHours) || null
+  });
+  if (error) return fail(res, error, 'Não foi possível atualizar sua loja.');
+  return res.json(data);
+});
+
+app.get('/api/my/shop/products', auth(['lojista']), async (req, res) => {
+  const { data: shop, error: shopError } = await req.supabase.rpc('get_my_shop');
+  if (shopError) return fail(res, shopError, 'Não foi possível localizar sua loja.');
+  const { data, error } = await req.supabase.from('products')
+    .select('id,shop_id,name,description,price,image_url,is_available,stock_quantity')
+    .eq('shop_id', shop.id)
+    .order('name');
+  if (error) return fail(res, error, 'Não foi possível carregar seus produtos.');
+  return res.json(data || []);
+});
+
+app.get('/api/courier/available-orders', auth(['entregador']), async (req, res) => {
+  const { data, error } = await req.supabase.from('orders')
+    .select('id,shop_id,status,total,delivery_address,created_at')
+    .eq('status', 'ready_for_pickup')
+    .is('courier_id', null)
+    .order('created_at');
+  if (error) return fail(res, error, 'Não foi possível carregar as entregas disponíveis.');
+  return res.json(data || []);
+});
+
 // Store owners can manage only products belonging to their own approved shop.
 app.post('/api/shops/:id/products', auth(['lojista']), async (req, res) => {
   const shopId = numericId(req.params.id);
