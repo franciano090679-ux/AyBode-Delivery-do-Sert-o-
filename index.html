@@ -159,9 +159,7 @@ footer{text-align:center;color:var(--mut);font-size:.85rem;padding:18px 18px 30p
           </label>
           <label>Forma de pagamento
             <select id="paymentMethod">
-              <option value="cash">Dinheiro na entrega</option>
-              <option value="pix">Pix</option>
-              <option value="card_on_delivery">Cartão na entrega</option>
+              <option value="pix" selected>Pix</option>
             </select>
           </label>
           <button class="btn" type="submit">Confirmar pedido</button>
@@ -243,8 +241,14 @@ footer{text-align:center;color:var(--mut);font-size:.85rem;padding:18px 18px 30p
         <div id="customerOrders"><h4>Meus pedidos</h4><div id="customerOrdersList"></div></div>
       </div>
       <div id="adminPanel" hidden>
-        <h4>Cadastros da plataforma</h4>
+        <h4>Controle administrativo</h4>
+        <h5>Cadastros da plataforma</h5>
+        <p>Somente você libera ou bloqueia os cadastros de lojistas e entregadores.</p>
         <div id="adminList"><p>Carregando cadastros...</p></div>
+        <h5>Escolher entregador para cada pedido</h5>
+        <p>Os pedidos prontos ficam sob seu controle. Escolha quem fará cada entrega.</p>
+        <button type="button" id="refreshAdminDispatch" class="secondary-action">Atualizar pedidos</button>
+        <div id="adminDispatchList"><p>Carregando pedidos...</p></div>
       </div>
       <div id="shopDashboard" hidden>
         <h4>Gestão da minha loja</h4>
@@ -266,10 +270,8 @@ footer{text-align:center;color:var(--mut);font-size:.85rem;padding:18px 18px 30p
         <div id="myProducts"></div>
         <h5>Recebimentos</h5>
         <p>Confira os pedidos por forma de pagamento. Marque como recebido somente depois de confirmar o crédito ou receber o valor.</p>
-        <div class="payment-tabs" id="shopPaymentTabs" role="group" aria-label="Filtrar recebimentos">
-          <button type="button" data-payment-filter="pix" aria-pressed="true">Pix</button>
-          <button type="button" data-payment-filter="card_on_delivery" aria-pressed="false">Cartão</button>
-          <button type="button" data-payment-filter="cash" aria-pressed="false">Dinheiro</button>
+        <div class="payment-tabs" aria-label="Forma de recebimento">
+          <span class="payment-method-active">Recebimentos via Pix</span>
         </div>
         <div class="payment-summary" id="paymentSummary" aria-live="polite"></div>
         <div id="shopPayments"></div>
@@ -360,7 +362,7 @@ function showAccount(profile) {
     : profile.role === "entregador"
       ? "Seu acesso de entregador está ativo. Você já pode atualizar sua disponibilidade, aceitar entregas e concluir pedidos."
       : "";
-  if (profile.role === "admin") loadAdminRegistrations();
+  if (profile.role === "admin") { loadAdminRegistrations(); loadAdminDispatch(); }
   if (profile.role === "lojista") loadShopDashboard();
   if (profile.role === "entregador") loadCourierDashboard();
   if (profile.role === "cliente") loadCustomerOrders();
@@ -634,6 +636,58 @@ async function loadCourierDashboard() {
   } catch (error) {
     target.replaceChildren(element("p", "", error.message));
     mine.replaceChildren();
+  }
+}
+async function loadAdminDispatch() {
+  const list = document.getElementById("adminDispatchList");
+  if (!list) return;
+  list.replaceChildren(element("p", "", "Carregando pedidos e entregadores..."));
+  try {
+    const [orders, couriers] = await Promise.all([
+      apiRequest("/api/admin/dispatch-orders"),
+      apiRequest("/api/admin/couriers")
+    ]);
+    list.replaceChildren();
+    if (!orders.length) {
+      list.append(element("p", "", "Não há pedidos prontos aguardando escolha de entregador."));
+      return;
+    }
+    for (const order of orders) {
+      const row = element("div", "admin-row");
+      const details = element("div");
+      details.append(element("strong", "", "Pedido #" + order.id + " · " + money(order.total)));
+      details.append(element("small", "", order.delivery_address || "Endereço não informado"));
+      row.append(details);
+      const controls = element("div", "admin-buttons");
+      const select = document.createElement("select");
+      select.setAttribute("aria-label", "Escolher entregador para o pedido " + order.id);
+      select.append(new Option("Selecione o entregador", ""));
+      for (const courier of couriers) {
+        const label = (courier.full_name || courier.email) + " · " + (courier.vehicle_type || "Veículo não informado") + " · " + (courier.availability || "offline");
+        select.append(new Option(label, String(courier.courier_id)));
+      }
+      const assign = element("button", "", "Liberar entrega");
+      assign.type = "button";
+      assign.disabled = couriers.length === 0;
+      assign.addEventListener("click", async () => {
+        if (!select.value) { alert("Escolha um entregador antes de liberar."); return; }
+        assign.disabled = true;
+        try {
+          await apiRequest("/api/admin/orders/" + order.id + "/assign-courier", {
+            method: "PATCH",
+            body: JSON.stringify({ courierId: Number(select.value) })
+          });
+          document.getElementById("courierDashboardMessage")?.replaceChildren();
+          await loadAdminDispatch();
+        } catch (error) { alert(error.message); assign.disabled = false; }
+      });
+      controls.append(select, assign);
+      row.append(controls);
+      list.append(row);
+    }
+    if (!couriers.length) list.append(element("p", "", "Ainda não há entregadores aprovados. Aprove um cadastro acima para poder escolhê-lo."));
+  } catch (error) {
+    list.replaceChildren(element("p", "", error.message));
   }
 }
 async function loadAdminRegistrations() {
@@ -912,6 +966,7 @@ document.querySelectorAll("[data-payment-filter]").forEach(button => {
   });
 });
 
+document.getElementById("refreshAdminDispatch")?.addEventListener("click", loadAdminDispatch);
 document.getElementById("showShopForm").addEventListener("click", () => {
   document.getElementById("shopApplyForm").hidden = false;
   document.getElementById("courierApplyForm").hidden = true;
