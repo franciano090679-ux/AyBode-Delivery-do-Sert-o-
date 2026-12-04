@@ -333,9 +333,9 @@ function showAccount(profile) {
   courierDashboard.hidden = profile.role !== "entregador";
   const roleMessage = document.getElementById("rolePanelMessage");
   roleMessage.textContent = profile.role === "lojista"
-    ? "Seu acesso de lojista está ativo. A área de gestão da loja será aberta na próxima etapa."
+    ? "Seu acesso de lojista está ativo. Você já pode gerenciar sua loja, produtos e pedidos."
     : profile.role === "entregador"
-      ? "Seu acesso de entregador está ativo. A área de entregas será aberta na próxima etapa."
+      ? "Seu acesso de entregador está ativo. Você já pode atualizar sua disponibilidade, aceitar entregas e concluir pedidos."
       : "";
   if (profile.role === "admin") loadAdminRegistrations();
   if (profile.role === "lojista") loadShopDashboard();
