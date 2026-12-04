@@ -158,6 +158,103 @@ app.post('/api/admin/first-access', async (req, res) => {
     res.status(201).json({ message: 'Administrador criado. Faça login.', user: q.rows[0] });
   } catch { res.status(500).json({ error: 'Falha ao criar administrador.' }); }
 });
+
+// Proprietário: criar e administrar subadministradores vinculados a um município.
+app.get('/api/admin/subadmins', auth(['admin']), async (_req,res) => {
+  const q = await pool.query(`SELECT u.id,u.email,u.full_name,u.phone,u.status,m.name AS municipality,m.state,uma.permissions,uma.created_at AS assigned_at
+    FROM user_municipalities uma
+    JOIN users u ON u.id=uma.user_id
+    JOIN municipalities m ON m.id=uma.municipality_id
+    WHERE u.role='subadmin' ORDER BY m.name,u.full_name`);
+  res.json(q.rows);
+});
+app.post('/api/admin/subadmins', auth(['admin']), async (req,res) => {
+  const {email,password,fullName,phone,city,state,permissions} = req.body || {};
+  if (![email,password,fullName,city,state].every(v=>clean(v)) || String(password).length<12) {
+    return res.status(400).json({error:'Informe nome, e-mail, senha com 12 caracteres ou mais, município e UF.'});
+  }
+  const client=await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const municipality=await client.query(`INSERT INTO municipalities(name,state) VALUES($1,upper($2))
+      ON CONFLICT(name,state) DO UPDATE SET name=EXCLUDED.name RETURNING id,name,state`,[clean(city),clean(state)]);
+    const hash=await bcrypt.hash(password,12);
+    const user=await client.query(`INSERT INTO users(email,password_hash,role,full_name,phone,status)
+      VALUES(lower($1),$2,'subadmin',$3,$4,'approved') RETURNING id,email,role,status`,
+      [clean(email),hash,clean(fullName),clean(phone)||'não informado']);
+    const allowed=['registrations','stores','couriers','orders','reports'];
+    const requested=Array.isArray(permissions)?permissions:allowed;
+    const safePermissions=requested.filter(p=>allowed.includes(p));
+    await client.query(`INSERT INTO user_municipalities(user_id,municipality_id,permissions,assigned_by)
+      VALUES($1,$2,$3::jsonb,$4)`,[user.rows[0].id,municipality.rows[0].id,JSON.stringify(safePermissions),req.user.id]);
+    await client.query('INSERT INTO audit_log(actor_user_id,action,entity,entity_id,details) VALUES($1,$2,$3,$4,$5::jsonb)',
+      [req.user.id,'subadmin_created','user',user.rows[0].id,JSON.stringify({municipality:municipality.rows[0].name,state:municipality.rows[0].state,permissions:safePermissions})]);
+    await client.query('COMMIT');
+    res.status(201).json({user:user.rows[0],municipality:municipality.rows[0],permissions:safePermissions});
+  } catch(e) {
+    await client.query('ROLLBACK');
+    res.status(e.code==='23505'?409:500).json({error:e.code==='23505'?'Este e-mail já está cadastrado.':'Não foi possível criar o subadministrador.'});
+  } finally {client.release();}
+});
+app.patch('/api/admin/subadmins/:id/status', auth(['admin']), async (req,res) => {
+  const status=clean(req.body?.status);
+  if(!['approved','blocked','pending'].includes(status)) return res.status(400).json({error:'Situação inválida.'});
+  const q=await pool.query("UPDATE users SET status=$1,updated_at=NOW() WHERE id=$2 AND role='subadmin' RETURNING id,email,status",[status,req.params.id]);
+  if(!q.rowCount) return res.status(404).json({error:'Subadministrador não encontrado.'});
+  await pool.query('INSERT INTO audit_log(actor_user_id,action,entity,entity_id) VALUES($1,$2,$3,$4)',[req.user.id,'subadmin_status:'+status,'user',req.params.id]);
+  res.json(q.rows[0]);
+});
+
+// O escopo municipal é obtido exclusivamente do vínculo salvo no banco, nunca do navegador.
+async function subadminScope(userId) {
+  const q=await pool.query(`SELECT m.id,m.name,m.state,um.permissions
+    FROM user_municipalities um JOIN municipalities m ON m.id=um.municipality_id
+    WHERE um.user_id=$1 AND um.active=true`,[userId]);
+  return q.rows[0] || null;
+}
+app.get('/api/subadmin/me', auth(['subadmin']), async (req,res) => {
+  const scope=await subadminScope(req.user.id);
+  if(!scope) return res.status(403).json({error:'Subadministrador sem município atribuído ou vínculo inativo.'});
+  const [registrations,stores,couriers,orders]=await Promise.all([
+    pool.query(`SELECT COUNT(*)::int AS n FROM users u
+      LEFT JOIN shops s ON s.user_id=u.id LEFT JOIN couriers c ON c.user_id=u.id LEFT JOIN customers cu ON cu.user_id=u.id
+      WHERE u.role IN ('lojista','entregador','cliente') AND
+      (COALESCE(s.city,c.city,cu.city)=$1 AND COALESCE(s.state,c.state,cu.state)=$2)`,[scope.name,scope.state]),
+    pool.query("SELECT COUNT(*)::int AS n FROM shops WHERE city=$1 AND state=$2",[scope.name,scope.state]),
+    pool.query("SELECT COUNT(*)::int AS n FROM couriers WHERE city=$1 AND state=$2",[scope.name,scope.state]),
+    pool.query("SELECT COUNT(*)::int AS n FROM orders o JOIN shops s ON s.id=o.shop_id WHERE s.city=$1 AND s.state=$2",[scope.name,scope.state])
+  ]);
+  res.json({user:{id:req.user.id,email:req.user.email,role:req.user.role,status:req.user.status},municipality:{id:scope.id,name:scope.name,state:scope.state},permissions:scope.permissions,summary:{registrations:registrations.rows[0].n,stores:stores.rows[0].n,couriers:couriers.rows[0].n,orders:orders.rows[0].n}});
+});
+app.get('/api/subadmin/registrations', auth(['subadmin']), async (req,res) => {
+  const s=await subadminScope(req.user.id); if(!s) return res.status(403).json({error:'Município não atribuído.'});
+  if(!(s.permissions||[]).includes('registrations')) return res.status(403).json({error:'Permissão não concedida.'});
+  const q=await pool.query(`SELECT u.id,u.email,u.full_name,u.role,u.status,u.created_at,
+    COALESCE(sh.city,co.city,cu.city) AS city,COALESCE(sh.state,co.state,cu.state) AS state
+    FROM users u LEFT JOIN shops sh ON sh.user_id=u.id LEFT JOIN couriers co ON co.user_id=u.id LEFT JOIN customers cu ON cu.user_id=u.id
+    WHERE u.role IN ('lojista','entregador','cliente') AND COALESCE(sh.city,co.city,cu.city)=$1 AND COALESCE(sh.state,co.state,cu.state)=$2
+    ORDER BY u.created_at DESC LIMIT 200`,[s.name,s.state]); res.json(q.rows);
+});
+app.get('/api/subadmin/stores', auth(['subadmin']), async (req,res) => {
+  const s=await subadminScope(req.user.id); if(!s) return res.status(403).json({error:'Município não atribuído.'});
+  if(!(s.permissions||[]).includes('stores')) return res.status(403).json({error:'Permissão não concedida.'});
+  const q=await pool.query(`SELECT sh.*,u.full_name,u.email,u.status FROM shops sh JOIN users u ON u.id=sh.user_id
+    WHERE sh.city=$1 AND sh.state=$2 ORDER BY sh.business_name LIMIT 200`,[s.name,s.state]); res.json(q.rows);
+});
+app.get('/api/subadmin/couriers', auth(['subadmin']), async (req,res) => {
+  const s=await subadminScope(req.user.id); if(!s) return res.status(403).json({error:'Município não atribuído.'});
+  if(!(s.permissions||[]).includes('couriers')) return res.status(403).json({error:'Permissão não concedida.'});
+  const q=await pool.query(`SELECT c.*,u.full_name,u.email,u.phone,u.status FROM couriers c JOIN users u ON u.id=c.user_id
+    WHERE c.city=$1 AND c.state=$2 ORDER BY u.full_name LIMIT 200`,[s.name,s.state]); res.json(q.rows);
+});
+app.get('/api/subadmin/orders', auth(['subadmin']), async (req,res) => {
+  const s=await subadminScope(req.user.id); if(!s) return res.status(403).json({error:'Município não atribuído.'});
+  if(!(s.permissions||[]).includes('orders')) return res.status(403).json({error:'Permissão não concedida.'});
+  const q=await pool.query(`SELECT o.*,sh.business_name,cu.full_name AS customer_name
+    FROM orders o JOIN shops sh ON sh.id=o.shop_id JOIN customers c ON c.id=o.customer_id JOIN users cu ON cu.id=c.user_id
+    WHERE sh.city=$1 AND sh.state=$2 ORDER BY o.created_at DESC LIMIT 200`,[s.name,s.state]); res.json(q.rows);
+});
+
 app.post('/api/login', async (req, res) => {
   const { email,password } = req.body || {};
   if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) return res.status(503).json({ error: 'Autenticação ainda não configurada.' });
