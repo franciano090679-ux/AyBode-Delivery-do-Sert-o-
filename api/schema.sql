@@ -10,9 +10,28 @@ CREATE TABLE IF NOT EXISTS users (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
-ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('admin','lojista','entregador','cliente'));
+ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('admin','subadmin','lojista','entregador','cliente'));
 ALTER TABLE users DROP CONSTRAINT IF EXISTS users_status_check;
 ALTER TABLE users ADD CONSTRAINT users_status_check CHECK (status IN ('pending','approved','blocked'));
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS auth_user_id UUID UNIQUE;
+CREATE TABLE IF NOT EXISTS municipalities (
+  id BIGSERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  state CHAR(2) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE(name,state)
+);
+CREATE TABLE IF NOT EXISTS user_municipalities (
+  user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  municipality_id BIGINT NOT NULL REFERENCES municipalities(id) ON DELETE RESTRICT,
+  permissions JSONB NOT NULL DEFAULT '["registrations","stores","couriers","orders","reports"]'::jsonb,
+  assigned_by BIGINT REFERENCES users(id),
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_user_municipalities_municipality ON user_municipalities(municipality_id,active);
+ALTER TABLE user_municipalities ENABLE ROW LEVEL SECURITY;
 
 CREATE TABLE IF NOT EXISTS shops (
   id BIGSERIAL PRIMARY KEY,
