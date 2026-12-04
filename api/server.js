@@ -1,8 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
+import { createClient } from '@supabase/supabase-js';
 import pg from 'pg';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -11,6 +10,11 @@ import { fileURLToPath } from 'node:url';
 const app = express();
 const { Pool } = pg;
 const port = process.env.PORT || 10000;
+const supabaseAuth = process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY
+  ? createClient(process.env.SUPABASE_URL, process.env.SUPABASE_ANON_KEY, {
+      auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false }
+    })
+  : null;
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: /supabase\.co|pooler\.supabase\.com|render\.com/.test(process.env.DATABASE_URL || '') ? { rejectUnauthorized: false } : undefined
@@ -31,23 +35,30 @@ async function initDb() {
   const sql = await fs.readFile(path.join(__dirname, 'schema.sql'), 'utf8');
   await pool.query(sql);
 }
-function tokenFor(user) {
-  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) throw new Error('JWT_SECRET ausente ou muito curto.');
-  return jwt.sign({ sub: String(user.id), role: user.role }, process.env.JWT_SECRET, { expiresIn: '12h' });
-}
 function auth(roles = []) {
   return async (req, res, next) => {
     try {
-      if (!process.env.JWT_SECRET) return res.status(503).json({ error: 'Autenticação ainda não configurada.' });
+      if (!supabaseAuth) return res.status(503).json({ error: 'Autenticação Supabase ainda não configurada.' });
       const raw = req.headers.authorization || '';
-      const decoded = jwt.verify(raw.replace(/^Bearer\s+/i, ''), process.env.JWT_SECRET);
-      const result = await pool.query('SELECT id,email,role,full_name,status FROM users WHERE id=$1', [decoded.sub]);
-      if (!result.rowCount || result.rows[0].status !== 'approved') return res.status(403).json({ error: 'Conta pendente ou bloqueada.' });
+      const token = raw.replace(/^Bearer\\s+/i, '').trim();
+      if (!token) return res.status(401).json({ error: 'Autenticação necessária.' });
+
+      const { data, error } = await supabaseAuth.auth.getUser(token);
+      if (error || !data?.user) return res.status(401).json({ error: 'Sessão inválida ou expirada.' });
+
+      const result = await pool.query(
+        'SELECT id,email,role,full_name,status FROM users WHERE auth_user_id=$1',
+        [data.user.id]
+      );
+      if (!result.rowCount) return res.status(403).json({ error: 'Perfil AyBode não encontrado.' });
+
       req.user = result.rows[0];
-      if (roles.length && !roles.includes(req.user.role)) return res.status(403).json({ error: 'Acesso não permitido.' });
-      next();
-    } catch {
-      return res.status(401).json({ error: 'Autenticação necessária.' });
+      if (req.user.status !== 'approved') return res.status(403).json({ error: 'Cadastro pendente ou bloqueado.' });
+      if (roles.length && !roles.includes(req.user.role)) return res.status(403).json({ error: 'Acesso não permitido para este perfil.' });
+      return next();
+    } catch (error) {
+      console.error('Falha ao validar sessão:', error);
+      return res.status(500).json({ error: 'Não foi possível validar o acesso.' });
     }
   };
 }
@@ -58,7 +69,7 @@ async function ownsShop(userId, shopId) {
 app.get('/health', async (_req, res) => {
   try {
     await pool.query('SELECT 1');
-    res.json({ ok: true, service: 'AyBode API', database: 'connected' });
+    res.json({ ok: true, service: 'AyBode API', database: 'connected', authentication: supabaseAuth ? 'supabase-configured' : 'not-configured' });
   } catch {
     res.status(503).json({ ok: false, database: 'unavailable' });
   }
@@ -82,90 +93,68 @@ app.get('/api/shops/:id/products', async (req, res) => {
   res.json(q.rows);
 });
 
-// Shop and courier applications are held for administrator approval.
-app.post('/api/register/shop', async (req, res) => {
-  const { email, password, fullName, phone, businessName, category, address, documentNumber, openingHours } = req.body || {};
-  if (![email,password,fullName,phone,businessName,category,address].every(v => clean(v)) || String(password).length < 10) {
-    return res.status(400).json({ error: 'Preencha os campos obrigatórios. A senha deve ter pelo menos 10 caracteres.' });
+// Applications for shop owners and couriers require an authenticated customer account.
+app.post('/api/register/shop', auth(['cliente']), async (req, res) => {
+  const { businessName, category, address, documentNumber, openingHours } = req.body || {};
+  if (![businessName, category, address].every(v => clean(v))) {
+    return res.status(400).json({ error: 'Informe nome do negócio, categoria e endereço.' });
   }
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const hash = await bcrypt.hash(password, 12);
-    const u = await client.query('INSERT INTO users(email,password_hash,role,full_name,phone) VALUES(lower($1),$2,$3,$4,$5) RETURNING id,email,role,status',
-      [email,hash,'lojista',clean(fullName),clean(phone)]);
-    const s = await client.query('INSERT INTO shops(user_id,business_name,category,document_number,address,opening_hours) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',
-      [u.rows[0].id,clean(businessName),clean(category),clean(documentNumber)||null,clean(address),clean(openingHours)||null]);
+    const user = await client.query(
+      "UPDATE users SET role='lojista',status='pending',updated_at=NOW() WHERE id=$1 AND role='cliente' AND status='approved' RETURNING id",
+      [req.user.id]
+    );
+    if (!user.rowCount) throw new Error('Esta conta não pode solicitar cadastro de loja.');
+    const shop = await client.query(
+      'INSERT INTO shops(user_id,business_name,category,document_number,address,opening_hours) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',
+      [req.user.id,clean(businessName),clean(category),clean(documentNumber)||null,clean(address),clean(openingHours)||null]
+    );
     await client.query('COMMIT');
-    res.status(201).json({ message: 'Cadastro recebido. Aguarde aprovação do administrador.', user: u.rows[0], shopId: s.rows[0].id });
-  } catch (e) {
+    res.status(201).json({ message: 'Solicitação de loja recebida. O acesso será liberado após análise do administrador.', shopId: shop.rows[0].id });
+  } catch (error) {
     await client.query('ROLLBACK');
-    res.status(e.code === '23505' ? 409 : 500).json({ error: e.code === '23505' ? 'Este e-mail já está cadastrado.' : 'Não foi possível concluir o cadastro.' });
-  } finally { client.release(); }
-});
-app.post('/api/register/courier', async (req, res) => {
-  const { email,password,fullName,phone,vehicleType,address,documentNumber } = req.body || {};
-  if (![email,password,fullName,phone,vehicleType,address].every(v => clean(v)) || String(password).length < 10) {
-    return res.status(400).json({ error: 'Preencha os campos obrigatórios. A senha deve ter pelo menos 10 caracteres.' });
-  }
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const hash = await bcrypt.hash(password, 12);
-    const u = await client.query('INSERT INTO users(email,password_hash,role,full_name,phone) VALUES(lower($1),$2,$3,$4,$5) RETURNING id,email,role,status',
-      [email,hash,'entregador',clean(fullName),clean(phone)]);
-    const c = await client.query('INSERT INTO couriers(user_id,vehicle_type,document_number,address) VALUES($1,$2,$3,$4) RETURNING id',
-      [u.rows[0].id,clean(vehicleType),clean(documentNumber)||null,clean(address)]);
-    await client.query('COMMIT');
-    res.status(201).json({ message: 'Cadastro recebido. Aguarde aprovação do administrador.', user: u.rows[0], courierId: c.rows[0].id });
-  } catch (e) {
-    await client.query('ROLLBACK');
-    res.status(e.code === '23505' ? 409 : 500).json({ error: e.code === '23505' ? 'Este e-mail já está cadastrado.' : 'Não foi possível concluir o cadastro.' });
-  } finally { client.release(); }
-});
-app.post('/api/register/customer', async (req, res) => {
-  const { email,password,fullName,phone,address } = req.body || {};
-  if (![email,password,fullName,phone].every(v => clean(v)) || String(password).length < 10) {
-    return res.status(400).json({ error: 'Informe nome, e-mail, telefone e senha com pelo menos 10 caracteres.' });
-  }
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const hash = await bcrypt.hash(password, 12);
-    const u = await client.query(`INSERT INTO users(email,password_hash,role,full_name,phone,status)
-      VALUES(lower($1),$2,'cliente',$3,$4,'approved') RETURNING id,email,role,status`,
-      [email,hash,clean(fullName),clean(phone)]);
-    await client.query('INSERT INTO customers(user_id,default_address) VALUES($1,$2)', [u.rows[0].id,clean(address)||null]);
-    await client.query('COMMIT');
-    res.status(201).json({ message: 'Conta de cliente criada. Você já pode entrar.', user: u.rows[0] });
-  } catch (e) {
-    await client.query('ROLLBACK');
-    res.status(e.code === '23505' ? 409 : 500).json({ error: e.code === '23505' ? 'Este e-mail já está cadastrado.' : 'Não foi possível criar a conta.' });
+    res.status(error.code === '23505' ? 409 : 400).json({ error: error.message || 'Não foi possível registrar a loja.' });
   } finally { client.release(); }
 });
 
-app.post('/api/admin/first-access', async (req, res) => {
-  const { setupToken,password,fullName } = req.body || {};
-  if (!process.env.ADMIN_SETUP_TOKEN || setupToken !== process.env.ADMIN_SETUP_TOKEN) return res.status(403).json({ error: 'Token de configuração inválido.' });
-  if (!process.env.ADMIN_EMAIL || !password || String(password).length < 12) return res.status(400).json({ error: 'Configure o e-mail administrador e use senha com pelo menos 12 caracteres.' });
+app.post('/api/register/courier', auth(['cliente']), async (req, res) => {
+  const { vehicleType, address, documentNumber } = req.body || {};
+  if (![vehicleType, address].every(v => clean(v))) {
+    return res.status(400).json({ error: 'Informe o tipo de veículo e o endereço.' });
+  }
+  const client = await pool.connect();
   try {
-    const hash = await bcrypt.hash(password, 12);
-    const q = await pool.query(`INSERT INTO users(email,password_hash,role,full_name,phone,status)
-      VALUES(lower($1),$2,'admin',$3,'não informado','approved')
-      ON CONFLICT(email) DO NOTHING RETURNING id,email,role,status`,
-      [process.env.ADMIN_EMAIL,hash,clean(fullName)||'Administrador AyBode']);
-    if (!q.rowCount) return res.status(409).json({ error: 'O administrador já foi inicializado.' });
-    res.status(201).json({ message: 'Administrador criado. Faça login.', user: q.rows[0] });
-  } catch { res.status(500).json({ error: 'Falha ao criar administrador.' }); }
+    await client.query('BEGIN');
+    const user = await client.query(
+      "UPDATE users SET role='entregador',status='pending',updated_at=NOW() WHERE id=$1 AND role='cliente' AND status='approved' RETURNING id",
+      [req.user.id]
+    );
+    if (!user.rowCount) throw new Error('Esta conta não pode solicitar cadastro de entregador.');
+    const courier = await client.query(
+      'INSERT INTO couriers(user_id,vehicle_type,document_number,address) VALUES($1,$2,$3,$4) RETURNING id',
+      [req.user.id,clean(vehicleType),clean(documentNumber)||null,clean(address)]
+    );
+    await client.query('COMMIT');
+    res.status(201).json({ message: 'Solicitação de entregador recebida. O acesso será liberado após análise do administrador.', courierId: courier.rows[0].id });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    res.status(error.code === '23505' ? 409 : 400).json({ error: error.message || 'Não foi possível registrar o entregador.' });
+  } finally { client.release(); }
 });
-app.post('/api/login', async (req, res) => {
-  const { email,password } = req.body || {};
-  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) return res.status(503).json({ error: 'Autenticação ainda não configurada.' });
-  const q = await pool.query('SELECT id,email,password_hash,role,full_name,status FROM users WHERE email=lower($1)', [clean(email)]);
-  if (!q.rowCount || !(await bcrypt.compare(String(password||''), q.rows[0].password_hash))) return res.status(401).json({ error: 'E-mail ou senha inválidos.' });
-  const u = q.rows[0];
-  if (u.status !== 'approved') return res.status(403).json({ error: 'Cadastro aguardando aprovação ou bloqueado.' });
-  res.json({ token: tokenFor(u), user: { id:u.id,email:u.email,role:u.role,fullName:u.full_name } });
+
+// Customer profiles are created automatically by the Supabase Auth database trigger.
+app.post('/api/register/customer', (_req, res) => {
+  res.status(410).json({ error: 'O cadastro de cliente agora é feito pela autenticação segura do AyBode.' });
+});
+
+// Passwords and sessions are managed by Supabase Auth, never by this API.
+app.post('/api/login', (_req, res) => {
+  res.status(410).json({ error: 'Use o formulário Entrar do AyBode para autenticar com Supabase.' });
+});
+app.post('/api/admin/first-access', (_req, res) => {
+  res.status(410).json({ error: 'O primeiro acesso do administrador usa o e-mail verificado no Supabase Auth.' });
 });
 
 // Store owners manage only their own catalogue.
