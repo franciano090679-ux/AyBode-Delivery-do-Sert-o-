@@ -364,6 +364,85 @@ app.patch('/api/admin/users/:id/status', auth(['admin']), async (req, res) => {
   return res.json(data);
 });
 
+
+/* Células municipais: acesso isolado por cidade e recursos sob autorização central. */
+app.get('/api/admin/cells', auth(['admin']), async (req, res) => {
+  const { data, error } = await req.supabase.from('city_cells')
+    .select('id,city,state,status,created_at,user_id,users!city_cells_user_id_fkey(id,email,full_name,status)')
+    .order('city');
+  if (error) return fail(res, error, 'Não foi possível carregar as Células.');
+  return res.json(data || []);
+});
+
+app.post('/api/admin/cells', auth(['admin']), async (req, res) => {
+  const userId = numericId(req.body?.userId);
+  const city = clean(req.body?.city);
+  const state = (clean(req.body?.state) || 'PI').toUpperCase();
+  if (!userId || city.length < 2 || state.length !== 2) {
+    return res.status(400).json({ error: 'Informe o usuário aprovado, a cidade e a UF.' });
+  }
+  const { data, error } = await req.supabase.rpc('admin_create_city_cell', {
+    p_user_id: userId, p_city: city, p_state: state
+  });
+  if (error) return fail(res, error, 'Não foi possível criar a Célula.');
+  return res.status(201).json({ message: 'Célula criada. O acesso usa a conta já aprovada do responsável.', cellId: data });
+});
+
+app.get('/api/cell/profile', auth(['celula']), async (req, res) => {
+  const { data, error } = await req.supabase.from('city_cells')
+    .select('id,city,state,status,created_at')
+    .eq('user_id', req.user.id).maybeSingle();
+  if (error) return fail(res, error, 'Não foi possível carregar a Célula.');
+  if (!data) return res.status(404).json({ error: 'Nenhuma cidade foi vinculada a esta conta.' });
+  return res.json(data);
+});
+
+app.get('/api/cell/collaborators', auth(['celula']), async (req, res) => {
+  const { data, error } = await req.supabase.from('city_collaborators')
+    .select('id,full_name,role_title,salary_multiplier,status,created_at')
+    .order('created_at', { ascending: false });
+  if (error) return fail(res, error, 'Não foi possível carregar o colaborador.');
+  return res.json(data || []);
+});
+
+app.get('/api/cell/funding-requests', auth(['celula']), async (req, res) => {
+  const { data, error } = await req.supabase.from('cell_funding_requests')
+    .select('id,amount,reason,status,requested_at,reviewed_at,admin_note')
+    .order('requested_at', { ascending: false });
+  if (error) return fail(res, error, 'Não foi possível carregar as solicitações.');
+  return res.json(data || []);
+});
+
+app.post('/api/cell/funding-requests', auth(['celula']), async (req, res) => {
+  const amount = Number(req.body?.amount);
+  const reason = clean(req.body?.reason);
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 100000 || reason.length < 8) {
+    return res.status(400).json({ error: 'Informe um valor válido e explique a necessidade (mínimo 8 caracteres).' });
+  }
+  const { data: cell, error: cellError } = await req.supabase.from('city_cells')
+    .select('id').eq('user_id', req.user.id).maybeSingle();
+  if (cellError || !cell) return res.status(403).json({ error: 'Célula não encontrada ou inativa.' });
+  const { data, error } = await req.supabase.from('cell_funding_requests')
+    .insert({ cell_id: cell.id, amount: Math.round(amount * 100) / 100, reason })
+    .select('id,amount,reason,status,requested_at').single();
+  if (error) return fail(res, error, 'Não foi possível enviar a solicitação.');
+  return res.status(201).json(data);
+});
+
+app.post('/api/admin/cells/:id/collaborators', auth(['admin']), async (req, res) => {
+  const cellId = numericId(req.params.id);
+  const fullName = clean(req.body?.fullName);
+  const multiplier = Number(req.body?.salaryMultiplier ?? 1);
+  if (!cellId || fullName.length < 3 || !Number.isFinite(multiplier) || multiplier < 1 || multiplier > 2) {
+    return res.status(400).json({ error: 'Informe Célula, nome e remuneração entre 1 e 2 salários mínimos.' });
+  }
+  const { data, error } = await req.supabase.from('city_collaborators')
+    .insert({ cell_id: cellId, full_name: fullName, salary_multiplier: multiplier, status: 'pending_review' })
+    .select('id,cell_id,full_name,role_title,salary_multiplier,status,created_at').single();
+  if (error) return fail(res, error, 'Não foi possível cadastrar o colaborador.');
+  return res.status(201).json(data);
+});
+
 app.use((err, _req, res, _next) => {
   console.error(err);
   return res.status(500).json({ error: 'Erro interno.' });
