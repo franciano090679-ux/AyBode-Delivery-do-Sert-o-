@@ -1,0 +1,17 @@
+name: AyBode AI Central — validação
+on:
+  pull_request:
+    branches: [ai-central-integration]
+    paths: ['ai-central/**']
+  push:
+    branches: [ai-central-prompt-isolation-2026-12-05]
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Validar sintaxe
+        run: node --check ai-central/server.js
