@@ -2,7 +2,7 @@
 
 ## O que esta entrega prepara
 - consumidor.html: interface do consumidor com conta, catálogo de lojas aprovadas e abertas, sacola de uma loja por pedido, criação de pedido, histórico, solicitação de cadastro de loja e atendimento inicial do Robô Consumidor.
-- loja.html: painel do lojista para abrir/fechar a loja, cadastrar produtos, ajustar disponibilidade e acompanhar pedidos com transições permitidas pela API.
+- loja.html: painel do lojista para abrir/fechar a loja, cadastrar produtos, ajustar preço/estoque/disponibilidade e acompanhar pedidos e itens. Fotos são exibidas por URL HTTPS; upload direto de arquivos ainda não está incluído.
 - celula-tamboril.html: cadastro seguro da responsável municipal. A própria responsável define a senha; a página não concede privilégios de Célula.
 - api/security-guard.js: monitora padrões de requisição suspeitos, volume anormal, falhas de autorização e bloqueios temporários; registra eventos para consulta exclusiva do administrador.
 - api/migrations/20261205_pilot_tamboril_safety.sql: cria configuração central da taxa de entrega, log de segurança e correção de reposição de estoque ao cancelar pedidos.
