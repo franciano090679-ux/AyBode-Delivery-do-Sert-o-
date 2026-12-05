@@ -2,8 +2,10 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import { createClient } from '@supabase/supabase-js';
+import { registerSalesRobot } from './sales-robot.js';
 
 const app = express();
+app.set('trust proxy', 1); // Render reverse proxy: rate limiting uses the visitor IP.
 const port = process.env.PORT || 10000;
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseKey = process.env.SUPABASE_ANON_KEY;
@@ -19,7 +21,11 @@ const allowedOrigins = process.env.APP_ORIGIN
 
 app.use(helmet());
 app.use(cors({ origin: allowedOrigins }));
-app.use(express.json({ limit: '32kb' }));
+app.use(express.json({ limit: '32kb', verify: (req, _res, buffer) => { req.rawBody = Buffer.from(buffer); } }));
+app.get('/healthz', (_req, res) => res.json({ ok: true, service: 'aybode-api' }));
+
+// Robô Vendedor: endpoints isolados; gravação exige SUPABASE_SERVICE_ROLE_KEY no servidor.
+registerSalesRobot(app);
 
 const clean = value => String(value ?? '').trim();
 const numericId = value => Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Number(value) : null;
@@ -347,7 +353,7 @@ app.patch('/api/courier/availability', auth(['entregador']), async (req, res) =>
 app.get('/api/admin/registrations', auth(['admin']), async (req, res) => {
   const { data, error } = await req.supabase.from('users')
     .select('id,email,role,full_name,phone,status,created_at')
-    .in('role', ['lojista','entregador','cliente'])
+    .in('role', ['lojista','entregador','cliente','vendedor'])
     .order('created_at', { ascending: false });
   if (error) return fail(res, error, 'Não foi possível carregar os cadastros.');
   return res.json(data || []);

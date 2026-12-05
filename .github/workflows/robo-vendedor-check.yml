@@ -1,0 +1,26 @@
+name: AyBode Robô Vendedor — validação
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'api/**'
+      - 'assets/sales-robot-widget.js'
+      - 'vendedor.html'
+      - '.github/workflows/robo-vendedor-check.yml'
+  push:
+    branches: [robo-vendedor-aybode-2026-12-05]
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Instalar dependências da API
+        run: npm install --prefix api
+      - name: Validar sintaxe JavaScript
+        run: |
+          node --check api/server.js
+          node --check api/sales-robot.js
+          node --check assets/sales-robot-widget.js
