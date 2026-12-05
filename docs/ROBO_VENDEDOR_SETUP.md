@@ -41,3 +41,20 @@ Depois que a versão estiver publicada e as variáveis estiverem definidas:
 - A migration ainda não foi aplicada em produção.
 - Não há execução automática de pagamentos de comissão; os registros de comissão precisam ser alimentados por confirmação confiável do provedor de pagamento.
 - O endpoint público do chat pode responder sem persistência, mas gravar conversas/leads exige a chave service_role no servidor.
+
+## Painel do Vendedor Parceiro
+- Página: `/vendedor.html`.
+- Login usa Supabase Auth; a senha nunca é enviada para a API do Robô Vendedor.
+- Painel: `GET /api/seller/dashboard`, autenticado com sessão Supabase e protegido por RLS.
+- Administração: `POST /api/admin/salespeople` cria cadastro pendente a partir de um usuário existente e de uma Célula ativa; `PATCH /api/admin/salespeople/:id/status` aprova ou bloqueia. Ambos exigem administrador aprovado e service role no servidor.
+- A lista geral de cadastros do proprietário inclui o papel `vendedor`.
+
+## Variáveis e chaves
+- `SUPABASE_ANON_KEY` deve continuar configurada no serviço da API (é a chave pública/cliente).
+- `SUPABASE_SERVICE_ROLE_KEY` é obrigatória para operações administrativas do robô e gravação de conversas. Obter no painel do Supabase e cadastrar somente no Environment do Render.
+- `APP_ORIGIN` deve ser o domínio público real da página inicial que hospeda o widget; sem ele, o painel mostra um link gerado no próprio domínio do vendedor.
+- `META_VERIFY_TOKEN`, `META_APP_SECRET`, `META_WHATSAPP_TOKEN` e `META_PHONE_NUMBER_ID` são obrigatórias para ativar o WhatsApp.
+
+## Comissões
+A função `public.record_sales_commission` recebe o valor líquido em centavos inteiros, verifica vendedor ativo e colaborador ativo quando houver, calcula os percentuais em centavos e impede reutilizar o mesmo identificador de pagamento. Ela só pode ser executada pelo papel `service_role`.
+A função não substitui o webhook do provedor de pagamento. Nenhuma comissão deve ser registrada com base em informação enviada pelo navegador ou em pagamento ainda não confirmado.
