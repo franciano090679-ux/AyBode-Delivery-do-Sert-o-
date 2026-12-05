@@ -58,3 +58,10 @@ Depois que a versão estiver publicada e as variáveis estiverem definidas:
 ## Comissões
 A função `public.record_sales_commission` recebe o valor líquido em centavos inteiros, verifica vendedor ativo e colaborador ativo quando houver, calcula os percentuais em centavos e impede reutilizar o mesmo identificador de pagamento. Ela só pode ser executada pelo papel `service_role`.
 A função não substitui o webhook do provedor de pagamento. Nenhuma comissão deve ser registrada com base em informação enviada pelo navegador ou em pagamento ainda não confirmado.
+
+## Integração com a Central de IA existente
+O Robô Vendedor tenta usar a Central de IA já existente no AyBode por `POST /api/analyze`. Se a central estiver indisponível, usa respostas locais de contingência.
+Configurar na API do AyBode:
+- `AI_CENTRAL_URL=https://aybode-ai-central.onrender.com`
+- `CENTRAL_ACCESS_TOKEN`: mesmo segredo configurado na Central de IA.
+A Central de IA está atualmente suspensa no Render. Ela também precisa ter `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` e `CENTRAL_ACCESS_TOKEN` configurados. Não copiar chaves para GitHub ou para o chat. A reativação pode gerar uso de APIs externas e cobrança conforme os planos dos provedores.
