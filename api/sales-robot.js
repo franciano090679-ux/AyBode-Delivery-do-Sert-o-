@@ -105,7 +105,7 @@ export function registerSalesRobot(app) {
   }
 
   app.get('/api/seller/dashboard', async (req, res) => {
-    const token = String(req.headers.authorization || '').replace(/^Bearer\\s+/i, '').trim();
+    const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
     if (!token || !supabaseUrl || !process.env.SUPABASE_ANON_KEY) return res.sendStatus(401);
     const userClient = createClient(supabaseUrl, process.env.SUPABASE_ANON_KEY, {
       global: { headers: { Authorization: 'Bearer ' + token } },
@@ -133,7 +133,7 @@ export function registerSalesRobot(app) {
       .reduce((sum, item) => sum + Number(item.seller_amount || 0), 0);
     return res.json({
       seller: { id: seller.id, referralCode: seller.referral_code, status: seller.status, cell: seller.city_cells, collaborator: seller.city_collaborators },
-      referralLink: process.env.APP_ORIGIN ? process.env.APP_ORIGIN.replace(/\\/$/, '') + '/?ref=' + encodeURIComponent(seller.referral_code) : null,
+      referralLink: process.env.APP_ORIGIN ? process.env.APP_ORIGIN.replace(/\/$/, '') + '/?ref=' + encodeURIComponent(seller.referral_code) : null,
       totals: { leads: (leads || []).length, commissions: total, paidCommissions: paid },
       leads: leads || [],
       commissions: commissions || []
@@ -141,7 +141,7 @@ export function registerSalesRobot(app) {
   });
 
   app.post('/api/admin/salespeople', async (req, res) => {
-    const token = String(req.headers.authorization || '').replace(/^Bearer\\s+/i, '').trim();
+    const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
     if (!token || !supabaseUrl || !process.env.SUPABASE_ANON_KEY) return res.sendStatus(401);
     const userClient = createClient(supabaseUrl, process.env.SUPABASE_ANON_KEY, {
       global: { headers: { Authorization: 'Bearer ' + token } },
@@ -185,7 +185,7 @@ export function registerSalesRobot(app) {
   });
 
   app.patch('/api/admin/salespeople/:id/status', async (req, res) => {
-    const token = String(req.headers.authorization || '').replace(/^Bearer\\s+/i, '').trim();
+    const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
     if (!token || !supabaseUrl || !process.env.SUPABASE_ANON_KEY) return res.sendStatus(401);
     const userClient = createClient(supabaseUrl, process.env.SUPABASE_ANON_KEY, {
       global: { headers: { Authorization: 'Bearer ' + token } },
