@@ -46,13 +46,13 @@ function auth(roles = []) {
       if (!token) return res.status(401).json({ error: 'Autenticação necessária.' });
 
       const { data, error } = await supabaseAnon.auth.getUser(token);
-      if (error || !data?.user?.email) return res.status(401).json({ error: 'Sessão inválida ou expirada.' });
+      if (error || !data?.user?.id) return res.status(401).json({ error: 'Sessão inválida ou expirada.' });
 
       const client = userClient(token);
       const { data: profile, error: profileError } = await client
         .from('users')
         .select('id,email,role,full_name,status')
-        .eq('email', data.user.email.toLowerCase())
+        .eq('auth_user_id', data.user.id)
         .maybeSingle();
 
       if (profileError) {
