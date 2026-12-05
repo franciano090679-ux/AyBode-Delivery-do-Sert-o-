@@ -27,6 +27,7 @@
     <section id="aybode-robot-panel" aria-label="Atendimento do AyBode">
       <header id="aybode-robot-head"><div>🤠 Robô Vendedor<small>AyBode Delivery do Sertão</small></div><button id="aybode-robot-close" aria-label="Fechar">×</button></header>
       <div id="aybode-robot-messages" aria-live="polite"><div class="aybode-bubble bot">Olá! Sou o Robô Vendedor do AyBode. Posso explicar como funciona para clientes, lojistas, entregadores e vendedores parceiros. Como posso ajudar?</div></div>
+      <details id="aybode-robot-contact"><summary>Quero receber retorno da equipe (opcional)</summary><input id="aybode-robot-name" type="text" maxlength="100" placeholder="Seu nome"><input id="aybode-robot-phone" type="tel" maxlength="20" placeholder="Seu WhatsApp"><label id="aybode-robot-consent"><input id="aybode-robot-optin" type="checkbox"><span>Autorizo o AyBode a usar meu contato para responder a esta solicitação.</span></label></details>
       <div id="aybode-robot-note">Não envie senhas, documentos ou dados bancários. Mensagens podem ser processadas pela Central de IA.</div>
       <form id="aybode-robot-form"><input id="aybode-robot-input" maxlength="500" placeholder="Digite sua dúvida..." autocomplete="off" required><button id="aybode-robot-send" type="submit">Enviar</button></form>
     </section>
