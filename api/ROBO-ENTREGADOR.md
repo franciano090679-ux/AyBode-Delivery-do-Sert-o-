@@ -1,7 +1,7 @@
 # Robô Entregador — primeira etapa técnica
 
 ## Regra operacional
-O robô não atribui entregas automaticamente. Ele recomenda até cinco entregadores disponíveis por pedido, priorizando quem tem menos entregas ativas. A decisão e a confirmação continuam sob responsabilidade do administrador autorizado.
+O robô não atribui entregas automaticamente. Ele recomenda até cinco entregadores disponíveis por pedido, priorizando quem tem menos entregas ativas e equilibrando as sugestões entre os pedidos retornados. A decisão e a confirmação continuam sob responsabilidade do administrador autorizado.
 
 ## Endpoint
 `GET /api/admin/dispatch-recommendations`
@@ -13,6 +13,7 @@ A resposta contém `policy: human_approval_required`, pedidos prontos sem entreg
 ## Limitações deliberadas
 - Não utiliza GPS nem calcula distância: o cadastro atual de entregadores não oferece coordenadas confiáveis.
 - A carga considera todos os pedidos `out_for_delivery`, consultados em páginas ordenadas por ID para evitar truncamento no limite padrão da API.
+- Para não sugerir o mesmo entregador como primeira opção para todos os pedidos da fila, a resposta usa uma carga projetada temporária entre as sugestões. Isso não reserva nem atribui o entregador; a decisão humana continua obrigatória.
 - A consulta de entregadores usa o campo `courier_id` retornado pela função `admin_list_couriers`; não presume um campo `id` inexistente.
 - Não envia mensagens nem altera pedidos ao gerar recomendações.
 - A atribuição continua usando o endpoint existente `PATCH /api/admin/orders/:id/assign-courier`, protegido pelo perfil administrador e pela função SQL `admin_assign_delivery`.
