@@ -1,0 +1,20 @@
+name: AyBode owner interface checks
+
+on:
+  pull_request:
+    paths:
+      - "owner.html"
+      - "celula-tamboril.html"
+      - "scripts/check-pilot-pages.mjs"
+      - ".github/workflows/pilot-ui-check.yml"
+
+jobs:
+  inline-module-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.23.4"
+      - name: Validate owner and cell signup interfaces
+        run: node scripts/check-pilot-pages.mjs
