@@ -110,6 +110,7 @@ CREATE POLICY commissions_read_owner_or_admin ON public.sales_commissions
   FOR SELECT TO authenticated
   USING (
     seller_id IN (SELECT s.id FROM public.salespeople s JOIN public.users u ON u.id=s.user_id WHERE u.auth_user_id=auth.uid())
+    OR collaborator_id IN (SELECT c.id FROM public.city_collaborators c JOIN public.city_cells cc ON cc.id=c.cell_id JOIN public.users u ON u.id=cc.user_id WHERE u.auth_user_id=auth.uid() AND c.status='active')
     OR EXISTS (SELECT 1 FROM public.users me WHERE me.auth_user_id=auth.uid() AND me.role='admin' AND me.status='approved')
   );
 
