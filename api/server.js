@@ -3,6 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import { createClient } from '@supabase/supabase-js';
 import { registerSalesRobot } from './sales-robot.js';
+import { buildDispatchRecommendations } from './dispatch-recommendations.js';
 
 const app = express();
 app.set('trust proxy', 1); // Render reverse proxy: rate limiting uses the visitor IP.
@@ -341,55 +342,7 @@ app.get('/api/admin/dispatch-recommendations', auth(['admin']), async (req, res)
     if (!data || data.length < pageSize) break;
   }
 
-  const loadByCourier = new Map();
-  for (const item of assigned) {
-    loadByCourier.set(item.courier_id, (loadByCourier.get(item.courier_id) || 0) + 1);
-  }
-  // admin_list_couriers retorna courier_id (não id); manter esse identificador evita candidatos sem ID.
-  const available = (couriers || []).filter(courier => courier.availability === 'available');
-  // Distribui as sugestões de forma equilibrada dentro desta resposta, sem reservar nem atribuir entregadores.
-  const projectedLoad = new Map(loadByCourier);
-  const recommendations = (orders || []).map(order => {
-    const ranked = available.map(courier => {
-      const activeDeliveries = loadByCourier.get(courier.courier_id) || 0;
-      const suggestedLoad = projectedLoad.get(courier.courier_id) || 0;
-      const score = Math.max(0, 100 - suggestedLoad * 25);
-      return {
-        courierId: courier.courier_id,
-        name: courier.full_name,
-        vehicleType: courier.vehicle_type,
-        availability: courier.availability,
-        activeDeliveries,
-        projectedLoad: suggestedLoad,
-        score,
-        reason: activeDeliveries === 0
-          ? 'Disponível e sem entrega em andamento.'
-          : 'Disponível; possui ' + activeDeliveries + ' entrega(s) em andamento.'
-      };
-    }).sort((a, b) => b.score - a.score || a.projectedLoad - b.projectedLoad || a.name.localeCompare(b.name));
-    const recommendation = {
-      order: {
-        id: order.id,
-        shopId: order.shop_id,
-        total: order.total,
-        deliveryAddress: order.delivery_address,
-        createdAt: order.created_at
-      },
-      candidates: ranked.slice(0, 5),
-      status: ranked.length ? 'awaiting_human_choice' : 'no_courier_available'
-    };
-    if (ranked.length) {
-      const selected = ranked[0].courierId;
-      projectedLoad.set(selected, (projectedLoad.get(selected) || 0) + 1);
-    }
-    return recommendation;
-  });
-  return res.json({
-    policy: 'human_approval_required',
-    message: 'O robô recomenda; somente o administrador autorizado confirma a atribuição.',
-    scoring: 'Prioriza entregadores disponíveis com menor número de entregas ativas. Não usa GPS nem estima distância.',
-    recommendations
-  });
+  return res.json(buildDispatchRecommendations({ orders: orders || [], couriers: couriers || [], assigned }));
 });
 
 app.get('/api/admin/couriers', auth(['admin']), async (req, res) => {
