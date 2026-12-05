@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS public.salespeople (
 CREATE TABLE IF NOT EXISTS public.sales_robot_leads (
   id BIGSERIAL PRIMARY KEY,
   seller_id BIGINT REFERENCES public.salespeople(id) ON DELETE SET NULL,
+  collaborator_id BIGINT REFERENCES public.city_collaborators(id) ON DELETE SET NULL,
   source TEXT NOT NULL CHECK (source IN ('platform','whatsapp')),
   full_name TEXT,
   phone_e164 TEXT,
@@ -145,6 +146,9 @@ BEGIN
   IF length(trim(coalesce(p_external_payment_id,''))) < 3 THEN
     RAISE EXCEPTION 'Identificador de pagamento obrigatório';
   END IF;
+
+  SELECT id INTO v_commission_id FROM public.sales_commissions WHERE external_payment_id = trim(p_external_payment_id);
+  IF FOUND THEN RETURN v_commission_id; END IF;
 
   SELECT sp.collaborator_id INTO v_collaborator_id
   FROM public.salespeople sp
