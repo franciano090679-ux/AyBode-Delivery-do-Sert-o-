@@ -56,6 +56,7 @@ CREATE INDEX IF NOT EXISTS idx_sales_commissions_seller_created
 CREATE TABLE IF NOT EXISTS public.sales_robot_conversations (
   id BIGSERIAL PRIMARY KEY,
   channel TEXT NOT NULL CHECK (channel IN ('platform','whatsapp')),
+  public_token UUID NOT NULL DEFAULT gen_random_uuid() UNIQUE,
   external_contact_id TEXT,
   phone_e164 TEXT,
   seller_id BIGINT REFERENCES public.salespeople(id) ON DELETE SET NULL,
@@ -66,6 +67,8 @@ CREATE TABLE IF NOT EXISTS public.sales_robot_conversations (
 );
 CREATE INDEX IF NOT EXISTS idx_sales_robot_conversations_contact
   ON public.sales_robot_conversations(channel, external_contact_id);
+CREATE INDEX IF NOT EXISTS idx_sales_robot_conversations_public_token
+  ON public.sales_robot_conversations(public_token);
 CREATE TABLE IF NOT EXISTS public.sales_robot_messages (
   id BIGSERIAL PRIMARY KEY,
   conversation_id BIGINT NOT NULL REFERENCES public.sales_robot_conversations(id) ON DELETE CASCADE,
@@ -98,6 +101,7 @@ CREATE POLICY leads_read_owner_or_admin ON public.sales_robot_leads
   FOR SELECT TO authenticated
   USING (
     seller_id IN (SELECT s.id FROM public.salespeople s JOIN public.users u ON u.id=s.user_id WHERE u.auth_user_id=auth.uid())
+    OR collaborator_id IN (SELECT c.id FROM public.city_collaborators c JOIN public.city_cells cc ON cc.id=c.cell_id JOIN public.users u ON u.id=cc.user_id WHERE u.auth_user_id=auth.uid() AND c.status='active')
     OR EXISTS (SELECT 1 FROM public.users me WHERE me.auth_user_id=auth.uid() AND me.role='admin' AND me.status='approved')
   );
 
