@@ -513,3 +513,167 @@ AS $function$
 $function$;
 REVOKE ALL ON FUNCTION public.set_order_payment_status(bigint, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.set_order_payment_status(bigint, text) TO authenticated;
+
+
+-- Return the fee and total actually written by the BEFORE INSERT trigger to the checkout response.
+CREATE OR REPLACE FUNCTION app_private.create_order_internal(
+  p_shop_id bigint,
+  p_items jsonb,
+  p_delivery_address text,
+  p_customer_note text DEFAULT NULL,
+  p_payment_method text DEFAULT 'cash'
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+  v_user_id bigint;
+  v_customer_id bigint;
+  v_role text;
+  v_status text;
+  v_shop_ok boolean;
+  v_item jsonb;
+  v_product_id bigint;
+  v_quantity integer;
+  v_product record;
+  v_subtotal numeric(12,2) := 0;
+  v_delivery_fee numeric(12,2) := 0;
+  v_total numeric(12,2) := 0;
+  v_order_id bigint;
+  v_lines jsonb := '[]'::jsonb;
+BEGIN
+  IF (SELECT auth.uid()) IS NULL THEN
+    RAISE EXCEPTION 'Autenticação necessária' USING ERRCODE = '28000';
+  END IF;
+
+  SELECT u.id, u.role, u.status
+    INTO v_user_id, v_role, v_status
+  FROM public.users AS u
+  WHERE u.auth_user_id = (SELECT auth.uid());
+
+  IF v_user_id IS NULL OR v_role <> 'cliente' OR v_status <> 'approved' THEN
+    RAISE EXCEPTION 'Somente clientes ativos podem fazer pedidos' USING ERRCODE = '42501';
+  END IF;
+  IF NULLIF(btrim(p_delivery_address), '') IS NULL THEN
+    RAISE EXCEPTION 'Endereço de entrega obrigatório' USING ERRCODE = '22023';
+  END IF;
+  IF p_payment_method NOT IN ('cash', 'pix', 'card_on_delivery') THEN
+    RAISE EXCEPTION 'Forma de pagamento inválida' USING ERRCODE = '22023';
+  END IF;
+  IF p_items IS NULL OR jsonb_typeof(p_items) <> 'array' OR jsonb_array_length(p_items) = 0 THEN
+    RAISE EXCEPTION 'Informe pelo menos um produto' USING ERRCODE = '22023';
+  END IF;
+
+  SELECT c.id INTO v_customer_id
+  FROM public.customers AS c
+  WHERE c.user_id = v_user_id;
+  IF v_customer_id IS NULL THEN
+    RAISE EXCEPTION 'Perfil de cliente não encontrado' USING ERRCODE = 'P0002';
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.shops AS s
+    JOIN public.users AS owner ON owner.id = s.user_id
+    WHERE s.id = p_shop_id
+      AND s.is_open = true
+      AND owner.role = 'lojista'
+      AND owner.status = 'approved'
+  ) INTO v_shop_ok;
+  IF NOT v_shop_ok THEN
+    RAISE EXCEPTION 'Loja indisponível ou fechada' USING ERRCODE = 'P0002';
+  END IF;
+
+  FOR v_item IN SELECT value FROM jsonb_array_elements(p_items) AS items(value)
+  LOOP
+    BEGIN
+      v_product_id := (v_item ->> 'productId')::bigint;
+      v_quantity := (v_item ->> 'quantity')::integer;
+    EXCEPTION WHEN OTHERS THEN
+      RAISE EXCEPTION 'Produto ou quantidade inválida' USING ERRCODE = '22023';
+    END;
+
+    IF v_quantity IS NULL OR v_quantity < 1 OR v_quantity > 50 THEN
+      RAISE EXCEPTION 'Quantidade deve estar entre 1 e 50' USING ERRCODE = '22023';
+    END IF;
+
+    SELECT p.id, p.name, p.price, p.stock_quantity
+      INTO v_product
+    FROM public.products AS p
+    WHERE p.id = v_product_id
+      AND p.shop_id = p_shop_id
+      AND p.is_available = true
+    FOR UPDATE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Produto não encontrado ou indisponível' USING ERRCODE = 'P0002';
+    END IF;
+
+    IF v_product.stock_quantity IS NOT NULL AND v_product.stock_quantity < v_quantity THEN
+      RAISE EXCEPTION 'Estoque insuficiente para %', v_product.name USING ERRCODE = '22023';
+    END IF;
+
+    v_subtotal := v_subtotal + (v_product.price * v_quantity);
+    v_lines := v_lines || jsonb_build_array(jsonb_build_object(
+      'product_id', v_product.id,
+      'product_name', v_product.name,
+      'unit_price', v_product.price,
+      'quantity', v_quantity,
+      'line_total', round(v_product.price * v_quantity, 2)
+    ));
+
+    IF v_product.stock_quantity IS NOT NULL THEN
+      UPDATE public.products
+         SET stock_quantity = stock_quantity - v_quantity,
+             updated_at = now()
+       WHERE id = v_product.id;
+    END IF;
+  END LOOP;
+
+  INSERT INTO public.orders (
+    customer_id, shop_id, status, subtotal, delivery_fee, total,
+    delivery_address, customer_note, payment_method
+  )
+  VALUES (
+    v_customer_id, p_shop_id, 'pending', round(v_subtotal,2),
+    0.00, round(v_subtotal,2),
+    btrim(p_delivery_address),
+    NULLIF(btrim(COALESCE(p_customer_note,'')), ''),
+    p_payment_method
+  )
+  RETURNING id INTO v_order_id;
+
+  SELECT o.delivery_fee, o.total
+    INTO v_delivery_fee, v_total
+  FROM public.orders AS o
+  WHERE o.id = v_order_id;
+
+  FOR v_item IN SELECT value FROM jsonb_array_elements(v_lines) AS lines(value)
+  LOOP
+    INSERT INTO public.order_items (
+      order_id, product_id, product_name, unit_price, quantity, line_total
+    )
+    VALUES (
+      v_order_id,
+      (v_item ->> 'product_id')::bigint,
+      v_item ->> 'product_name',
+      (v_item ->> 'unit_price')::numeric,
+      (v_item ->> 'quantity')::integer,
+      (v_item ->> 'line_total')::numeric
+    );
+  END LOOP;
+
+  INSERT INTO public.order_events(order_id, actor_user_id, new_status, note)
+  VALUES (v_order_id, v_user_id, 'pending', 'Pedido criado pelo cliente');
+
+  RETURN jsonb_build_object(
+    'order_id', v_order_id,
+    'status', 'pending',
+    'subtotal', round(v_subtotal,2),
+    'delivery_fee', v_delivery_fee,
+    'total', v_total,
+    'payment_method', p_payment_method
+  );
+END;
+$function$;
