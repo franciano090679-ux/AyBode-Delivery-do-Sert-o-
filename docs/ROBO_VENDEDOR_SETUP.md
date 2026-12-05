@@ -27,20 +27,19 @@ Depois que a versão estiver publicada e as variáveis estiverem definidas:
 3. Assinar o campo `messages` da WhatsApp Business Account.
 4. Fazer teste controlado de mensagem recebida e resposta enviada.
 
-## Ordem segura de ativação
-1. Revisar e testar a migration em ambiente de desenvolvimento.
-2. Configurar as variáveis no Render.
-3. Publicar API e interface a partir desta branch após validação.
-4. Aplicar a migration no projeto correto.
-5. Configurar e validar o webhook da Meta.
-6. Testar conversa web, conversa WhatsApp, atribuição por código e permissões.
+## Estado da implantação
+- A migration foi aplicada ao projeto Supabase AyBode em 05/12/2026 e as cinco tabelas foram verificadas.
+- A API recebeu as correções de catálogo e comissão e foi integrada à branch principal.
+- O widget está sendo publicado na interface AyBode Avaliação.
+- A variável APP_ORIGIN foi configurada para a origem pública da interface.
+- A publicação do código não ativa automaticamente o WhatsApp: a configuração da Meta continua necessária.
 
-## Limitações desta entrega inicial
-- As respostas do robô são um fluxo inicial de atendimento por intenções/FAQ, não um modelo generativo de IA.
-- O fluxo de WhatsApp depende de conta WhatsApp Business Platform/Cloud API aprovada e das variáveis acima.
-- A migration ainda não foi aplicada em produção.
-- Não há execução automática de pagamentos de comissão; os registros de comissão precisam ser alimentados por confirmação confiável do provedor de pagamento.
-- O endpoint público do chat pode responder sem persistência, mas gravar conversas/leads exige a chave service_role no servidor.
+## Limitações e bloqueios restantes
+- O atendimento usa catálogo real do banco; sem a Central de IA ativa, a contingência responde por regras e correspondência de termos.
+- O WhatsApp depende de conta WhatsApp Business Platform/Cloud API aprovada e das variáveis da Meta.
+- A chave SUPABASE_SERVICE_ROLE_KEY precisa estar no Render para persistir conversas/leads e executar operações administrativas do robô.
+- Não há execução automática de pagamentos de comissão até integrar um provedor e validar sua assinatura de webhook.
+- O teste ponta a ponta com mensagens reais ainda precisa ser feito.
 
 ## Painel do Vendedor Parceiro
 - Página: `/vendedor.html`.
