@@ -1,0 +1,26 @@
+name: AyBode central admin checks
+
+on:
+  pull_request:
+    paths:
+      - "index.html"
+      - "scripts/check-admin-panel.mjs"
+      - ".github/workflows/aybode-admin-panel-check.yml"
+  push:
+    branches:
+      - "feature/central-admin-robo-entregador"
+    paths:
+      - "index.html"
+      - "scripts/check-admin-panel.mjs"
+      - ".github/workflows/aybode-admin-panel-check.yml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Validate embedded admin module
+        run: node scripts/check-admin-panel.mjs

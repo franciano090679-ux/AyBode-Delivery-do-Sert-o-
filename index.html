@@ -255,10 +255,10 @@ footer{text-align:center;color:var(--mut);font-size:.85rem;padding:18px 18px 30p
         <h5>Cadastros da plataforma</h5>
         <p>Somente você libera ou bloqueia os cadastros de lojistas e entregadores.</p>
         <div id="adminList"><p>Carregando cadastros...</p></div>
-        <h5>Escolher entregador para cada pedido</h5>
-        <p>Os pedidos prontos ficam sob seu controle. Escolha quem fará cada entrega.</p>
-        <button type="button" id="refreshAdminDispatch" class="secondary-action">Atualizar pedidos</button>
-        <div id="adminDispatchList"><p>Carregando pedidos...</p></div>
+        <h5>Robô Entregador — recomendações inteligentes</h5>
+        <p>O robô organiza os pedidos prontos e sugere entregadores disponíveis. A escolha final e a confirmação continuam exclusivamente com você.</p>
+        <button type="button" id="refreshAdminDispatch" class="secondary-action">Atualizar recomendações</button>
+        <div id="adminDispatchList"><p>Carregando recomendações...</p></div>
       </div>
       <div id="shopDashboard" hidden>
         <h4>Gestão da minha loja</h4>
@@ -417,6 +417,121 @@ async function apiRequest(path, options = {}) {
   if (!response.ok) throw new Error(result.error || "Não foi possível concluir a operação.");
   return result;
 }
+async function loadAdminRegistrations() {
+  const target = document.getElementById("adminList");
+  target.replaceChildren(element("p", "", "Carregando cadastros..."));
+  try {
+    const users = await apiRequest("/api/admin/registrations");
+    target.replaceChildren();
+    if (!users.length) {
+      target.append(element("p", "", "Não há cadastros para analisar."));
+      return;
+    }
+    const roleLabels = { lojista: "Lojista", entregador: "Entregador", cliente: "Cliente", vendedor: "Vendedor" };
+    const statusLabels = { pending: "Aguardando aprovação", approved: "Aprovado", blocked: "Bloqueado" };
+    for (const user of users) {
+      const row = element("div", "admin-row");
+      const info = element("div");
+      info.append(element("strong", "", user.full_name || "Nome não informado"));
+      info.append(element("small", "", (roleLabels[user.role] || user.role) + " · " + user.email));
+      info.append(element("small", "", statusLabels[user.status] || user.status));
+      row.append(info);
+      if (["lojista", "entregador", "cliente"].includes(user.role)) {
+        const nextStatus = user.status === "approved" ? "blocked" : "approved";
+        const action = element("button", user.status === "approved" ? "secondary" : "", nextStatus === "approved" ? "Aprovar cadastro" : "Bloquear acesso");
+        action.type = "button";
+        action.addEventListener("click", async () => {
+          const verb = nextStatus === "approved" ? "aprovar" : "bloquear";
+          if (!window.confirm("Confirma " + verb + " o acesso de " + (user.full_name || user.email) + "?")) return;
+          action.disabled = true;
+          try {
+            await apiRequest("/api/admin/users/" + user.id + "/status", {
+              method: "PATCH",
+              body: JSON.stringify({ status: nextStatus })
+            });
+            await loadAdminRegistrations();
+          } catch (error) {
+            action.disabled = false;
+            showMessage(error.message, true);
+          }
+        });
+        row.append(action);
+      } else {
+        row.append(element("small", "", "Aprovação gerenciada no módulo próprio."));
+      }
+      target.append(row);
+    }
+  } catch (error) {
+    target.replaceChildren(element("p", "", "Não foi possível carregar os cadastros: " + error.message));
+  }
+}
+
+async function loadAdminDispatch() {
+  const target = document.getElementById("adminDispatchList");
+  target.replaceChildren(element("p", "", "Consultando pedidos e entregadores disponíveis..."));
+  try {
+    const result = await apiRequest("/api/admin/dispatch-recommendations");
+    target.replaceChildren();
+    if (!result.recommendations?.length) {
+      target.append(element("p", "", "Não há pedidos prontos aguardando entregador."));
+      return;
+    }
+    for (const recommendation of result.recommendations) {
+      const order = recommendation.order;
+      const row = element("div", "admin-row");
+      const info = element("div");
+      info.append(element("strong", "", "Pedido #" + order.id + " · " + money(order.total)));
+      info.append(element("small", "", order.deliveryAddress || "Endereço não informado"));
+      row.append(info);
+      if (!recommendation.candidates?.length) {
+        row.append(element("small", "", "Nenhum entregador disponível neste momento."));
+        target.append(row);
+        continue;
+      }
+      const controls = element("div", "admin-buttons");
+      const select = element("select");
+      select.setAttribute("aria-label", "Escolher entregador para o pedido " + order.id);
+      for (const candidate of recommendation.candidates) {
+        const option = element("option");
+        option.value = String(candidate.courierId);
+        option.textContent = candidate.name + " · " + candidate.activeDeliveries + " entrega(s) ativa(s)";
+        select.append(option);
+      }
+      const selectedCandidate = recommendation.candidates[0];
+      const reason = element("small", "", selectedCandidate.reason + " Pontuação: " + selectedCandidate.score + "/100.");
+      select.addEventListener("change", () => {
+        const candidate = recommendation.candidates.find(item => String(item.courierId) === select.value);
+        reason.textContent = candidate ? candidate.reason + " Pontuação: " + candidate.score + "/100." : "";
+      });
+      const assign = element("button", "", "Confirmar entregador");
+      assign.type = "button";
+      assign.addEventListener("click", async () => {
+        const candidate = recommendation.candidates.find(item => String(item.courierId) === select.value);
+        if (!candidate) return;
+        if (!window.confirm("Confirma atribuir o pedido #" + order.id + " a " + candidate.name + "? Esta ação libera a entrega.")) return;
+        assign.disabled = true;
+        try {
+          await apiRequest("/api/admin/orders/" + order.id + "/assign-courier", {
+            method: "PATCH",
+            body: JSON.stringify({ courierId: candidate.courierId })
+          });
+          await loadAdminDispatch();
+        } catch (error) {
+          assign.disabled = false;
+          showMessage(error.message, true);
+        }
+      });
+      controls.append(select, assign);
+      row.append(controls);
+      const wrapper = element("div", "admin-dispatch-item");
+      wrapper.append(row, reason);
+      target.append(wrapper);
+    }
+  } catch (error) {
+    target.replaceChildren(element("p", "", "Não foi possível carregar as recomendações: " + error.message));
+  }
+}
+
 async function loadShopDashboard() {
   const message = document.getElementById("shopDashboardMessage");
   try {
