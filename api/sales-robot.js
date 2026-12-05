@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
+import { rateLimit } from 'express-rate-limit';
 
 const clean = value => String(value ?? '').trim().slice(0, 500);
 const normalizePhone = value => String(value ?? '').replace(/[^\d+]/g, '').slice(0, 20);
@@ -44,8 +45,13 @@ export function registerSalesRobot(app) {
     ? createClient(supabaseUrl, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } })
     : null;
 
-  async function storeInbound({ channel, message, name, phone, sellerCode, consent, conversationId: reqConversationId }) {
+  async function storeInbound({ channel, message, name, phone, sellerCode, consent, conversationToken, providerMessageId }) {
     if (!admin) return null;
+    if (providerMessageId) {
+      const { data: duplicate } = await admin.from('sales_robot_messages').select('id')
+        .eq('provider_message_id', providerMessageId).maybeSingle();
+      if (duplicate) return { duplicate: true };
+    }
     let sellerId = null;
     const code = clean(sellerCode);
     if (code) {
@@ -72,9 +78,9 @@ export function registerSalesRobot(app) {
         .eq('external_contact_id', normalizePhone(phone)).eq('state', 'open')
         .order('last_message_at', { ascending: false }).limit(1).maybeSingle();
       conversation = data;
-    } else if (channel === 'platform' && Number.isSafeInteger(Number(reqConversationId))) {
+    } else if (channel === 'platform' && typeof conversationToken === 'string' && /^[0-9a-f-]{36}$/i.test(conversationToken)) {
       const { data } = await admin.from('sales_robot_conversations')
-        .select('id,seller_id,lead_id').eq('id', Number(reqConversationId))
+        .select('id,seller_id,lead_id,public_token').eq('public_token', conversationToken)
         .eq('channel', 'platform').maybeSingle();
       conversation = data;
     }
@@ -85,20 +91,22 @@ export function registerSalesRobot(app) {
         phone_e164: normalizePhone(phone) || null,
         seller_id: sellerId,
         lead_id: leadId
-      }).select('id,seller_id,lead_id').single();
+      }).select('id,seller_id,lead_id,public_token').single();
       conversation = data;
     }
     if (conversation?.id) {
       await admin.from('sales_robot_messages').insert({
-        conversation_id: conversation.id, direction: 'inbound', body: clean(message), delivery_status: 'received'
+        conversation_id: conversation.id, direction: 'inbound', provider_message_id: providerMessageId || null, body: clean(message), delivery_status: 'received'
       });
       await admin.from('sales_robot_conversations').update({ last_message_at: new Date().toISOString() })
         .eq('id', conversation.id);
     }
-    return { conversationId: conversation?.id || null, leadId: conversation?.lead_id || leadId, sellerId: conversation?.seller_id || sellerId };
+    return { conversationId: conversation?.id || null, conversationToken: conversation?.public_token || null, leadId: conversation?.lead_id || leadId, sellerId: conversation?.seller_id || sellerId };
   }
 
-  app.post('/api/sales/assistant', async (req, res) => {
+  const chatLimiter = rateLimit({ windowMs: 60 * 1000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false, message: { error: 'Muitas mensagens em pouco tempo. Aguarde um minuto.' } });
+
+  app.post('/api/sales/assistant', chatLimiter, async (req, res) => {
     const message = clean(req.body?.message);
     if (!message) return res.status(400).json({ error: 'Digite uma mensagem.' });
     if (message.length > 500) return res.status(400).json({ error: 'Mensagem muito longa.' });
@@ -107,7 +115,7 @@ export function registerSalesRobot(app) {
     const phone = consent ? normalizePhone(req.body?.phone) : '';
     const stored = await storeInbound({
       channel: 'platform', message, name, phone,
-      sellerCode: req.body?.sellerCode, consent, conversationId: req.body?.conversationId
+      sellerCode: req.body?.sellerCode, consent, conversationToken: req.body?.conversationToken
     }).catch(error => {
       console.error('Robô vendedor: falha ao salvar conversa:', error.message);
       return null;
@@ -120,7 +128,7 @@ export function registerSalesRobot(app) {
       await admin.from('sales_robot_conversations').update({ last_message_at: new Date().toISOString() })
         .eq('id', stored.conversationId).catch(() => {});
     }
-    return res.json({ reply: answer, handoff: /humano|atendente|pessoa/.test(message.toLowerCase()), saved: Boolean(stored?.conversationId), conversationId: stored?.conversationId || null });
+    return res.json({ reply: answer, handoff: /humano|atendente|pessoa/.test(message.toLowerCase()), saved: Boolean(stored?.conversationId), conversationToken: stored?.conversationToken || null });
   });
 
   app.get('/webhooks/whatsapp', (req, res) => {
@@ -151,7 +159,8 @@ export function registerSalesRobot(app) {
           const name = contacts.find(c => c.wa_id === msg.from)?.profile?.name || '';
           const body = clean(msg.text.body);
           const answer = replyFor(body);
-          const stored = await storeInbound({ channel: 'whatsapp', message: body, name, phone, consent: false }).catch(() => null);
+          const stored = await storeInbound({ channel: 'whatsapp', message: body, name, phone, consent: false, providerMessageId: msg.id }).catch(() => null);
+          if (stored?.duplicate) continue;
           let outboundMessageId = null;
           if (stored?.conversationId) {
             const { data: outbound } = await admin.from('sales_robot_messages').insert({
