@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#241e1a"><title>AyBode | Área do Vendedor Parceiro</title>
+<style>
+:root{--wine:#941d22;--dark:#241e1a;--gold:#e9b746;--cream:#fbf7f0;--line:#e9e1d8;--muted:#756d66}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--dark);font:15px/1.5 Arial,sans-serif}
+header{background:var(--dark);color:#fff;padding:18px 22px;border-bottom:4px solid var(--gold)}
+.head{max-width:1050px;margin:auto;display:flex;align-items:center;gap:14px}
+.logo{width:52px;height:52px;border-radius:14px;background:#fff;display:grid;place-items:center;color:var(--wine);font-size:28px}
+header strong{font-size:19px}header small{display:block;color:#e9b746;font-size:11px;letter-spacing:1.4px;text-transform:uppercase}
+main{max-width:1050px;margin:28px auto;padding:0 16px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 12px 36px #241e1a0b;margin-bottom:18px}
+h1{font-size:26px;margin:0 0 6px}h2{font-size:18px;margin:0 0 15px}.muted{color:var(--muted);font-size:13px}
+input{width:100%;padding:13px;border:1px solid var(--line);border-radius:10px;margin:6px 0 12px;font:inherit}
+button{border:0;border-radius:10px;padding:12px 16px;background:var(--wine);color:#fff;font-weight:700;cursor:pointer}
+button.secondary{background:#f3eadc;color:var(--dark)}button:disabled{opacity:.6;cursor:wait}
+#login{max-width:420px;margin:40px auto}#dashboard{display:none}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.metric{background:#fffaf2;border:1px solid var(--line);padding:18px;border-radius:14px}.metric small{display:block;color:var(--muted)}.metric strong{display:block;font-size:25px;margin-top:5px}
+.linkrow{display:flex;gap:8px;align-items:center}.linkrow input{margin:0}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:11px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted)}
+#notice{margin:12px 0;color:var(--wine);font-size:13px;white-space:pre-wrap}
+@media(max-width:650px){.grid{grid-template-columns:1fr}.linkrow{align-items:stretch;flex-direction:column}}
+</style>
+</head>
+<body>
+<header><div class="head"><div class="logo">🐐</div><div><strong>AyBode Delivery do Sertão</strong><small>Área do Vendedor Parceiro</small></div></div></header>
+<main>
+<section id="login" class="panel">
+<h1>Bem-vindo, Vendedor Parceiro!</h1><p class="muted">Entre com sua conta aprovada do AyBode para acompanhar indicações e comissões.</p>
+<label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required>
+<label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required>
+<button id="loginButton">Entrar</button><div id="notice" role="status"></div>
+</section>
+<section id="dashboard">
+<div class="panel"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><div><h1>Meu painel de vendas</h1><p id="sellerMeta" class="muted">Carregando...</p></div><button id="logout" class="secondary">Sair</button></div></div>
+<div class="panel"><h2>Seu link exclusivo</h2><p class="muted">Compartilhe seu link para identificar os contatos que chegam pela sua indicação.</p><div class="linkrow"><input id="referralLink" readonly><button id="copyLink">Copiar link</button></div></div>
+<div class="grid">
+<div class="metric"><small>Contatos registrados</small><strong id="leadCount">0</strong></div>
+<div class="metric"><small>Comissões registradas</small><strong id="commissionTotal">R$ 0,00</strong></div>
+<div class="metric"><small>Comissões pagas</small><strong id="commissionPaid">R$ 0,00</strong></div>
+</div>
+<div class="panel" style="margin-top:18px"><h2>Meus contatos</h2><div class="tablewrap"><table><thead><tr><th>Data</th><th>Contato</th><th>Origem</th><th>Etapa</th></tr></thead><tbody id="leads"></tbody></table></div></div>
+<div class="panel"><h2>Histórico de comissões</h2><div class="tablewrap"><table><thead><tr><th>Data</th><th>Venda líquida</th><th>Minha comissão</th><th>Situação</th></tr></thead><tbody id="commissions"></tbody></table></div><p class="muted">As comissões são registradas após confirmação confiável do pagamento. Este painel não realiza pagamentos.</p></div>
+</section>
+</main>
+<script type="module">
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
+const SUPABASE_URL='https://iwzhskkgytnmqzbghnsc.supabase.co';
+const SUPABASE_KEY='sb_publishable_YiiTkQGb2OnNxrVOKnKm3A_4fsE0G_6';
+const API='https://aybode-delivery-api.onrender.com';
+const supabase=createClient(SUPABASE_URL,SUPABASE_KEY);
+const $=id=>document.getElementById(id);
+const money=value=>Number(value||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const date=value=>value?new Date(value).toLocaleDateString('pt-BR'):'—';
+function notice(message){$('notice').textContent=message||''}
+async function loadDashboard(session){
+ const response=await fetch(API+'/api/seller/dashboard',{headers:{Authorization:'Bearer '+session.access_token}});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok) throw new Error(data.error||'Não foi possível abrir o painel.');
+ $('login').style.display='none';$('dashboard').style.display='block';
+ $('sellerMeta').textContent='Código: '+data.seller.referralCode+' · Situação: '+data.seller.status+' · '+(data.seller.cell?.city||'Célula não informada');
+ $('referralLink').value=data.referralLink||location.origin+'/?ref='+encodeURIComponent(data.seller.referralCode);
+ $('leadCount').textContent=data.totals.leads;
+ $('commissionTotal').textContent=money(data.totals.commissions);
+ $('commissionPaid').textContent=money(data.totals.paidCommissions);
+ $('leads').innerHTML='';
+ for(const item of data.leads){const tr=document.createElement('tr');for(const value of [date(item.created_at),item.full_name||'Contato sem nome',item.source==='whatsapp'?'WhatsApp':'Plataforma',item.stage]){const td=document.createElement('td');td.textContent=value;tr.appendChild(td)}$('leads').appendChild(tr)}
+ $('commissions').innerHTML='';
+ for(const item of data.commissions){const tr=document.createElement('tr');for(const value of [date(item.confirmed_at),money(item.net_received),money(item.seller_amount),item.status]){const td=document.createElement('td');td.textContent=value;tr.appendChild(td)}$('commissions').appendChild(tr)}
+}
+$('loginButton').addEventListener('click',async()=>{
+ $('loginButton').disabled=true;notice('Verificando acesso...');
+ try{const {data,error}=await supabase.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)throw error;await loadDashboard(data.session);notice('')}
+ catch(error){notice(error.message||'Falha ao entrar. Verifique seu e-mail, senha e aprovação.')}
+ finally{$('loginButton').disabled=false}
+});
+$('copyLink').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('referralLink').value);alert('Link copiado!')}catch{ $('referralLink').select();notice('Selecione e copie o link.')}});
+$('logout').addEventListener('click',async()=>{await supabase.auth.signOut();$('dashboard').style.display='none';$('login').style.display='block';$('password').value='';});
+const {data:{session}}=await supabase.auth.getSession();
+if(session){try{await loadDashboard(session)}catch(error){notice(error.message);await supabase.auth.signOut()}}
+</script>
+</body></html>
