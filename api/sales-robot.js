@@ -7,14 +7,14 @@ const normalizePhone = value => String(value ?? '').replace(/[^\d+]/g, '').slice
 
 function replyFor(message, catalog = []) {
   const text = String(message || '').toLowerCase();
-  const normalized = text.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+  const normalized = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const terms = normalized.split(/[^a-z0-9]+/).filter(word => word.length > 2 && !['qual','quais','para','com','uma','dos','das','por','tem','ter','voc','aqui','mais','como','onde'].includes(word));
   const matches = catalog.filter(item => {
-    const haystack = (item.name + ' ' + item.description + ' ' + item.shop).normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+    const haystack = (item.name + ' ' + item.description + ' ' + item.shop).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     return terms.some(term => haystack.includes(term));
   }).slice(0, 5);
   if (matches.length) {
-    return 'Encontrei estas opções no catálogo atual do AyBode:\\n' + matches.map(item => '• ' + item.name + ' — ' + Number(item.price).toLocaleString('pt-BR', {style:'currency',currency:'BRL'}) + ' (' + item.shop + ')').join('\\n') + '\\n\\nQuer saber mais sobre algum deles?';
+    return 'Encontrei estas opções no catálogo atual do AyBode:\n' + matches.map(item => '• ' + item.name + ' — ' + Number(item.price).toLocaleString('pt-BR', {style:'currency',currency:'BRL'}) + ' (' + item.shop + ')').join('\n') + '\n\nQuer saber mais sobre algum deles?';
   }
   if (catalog.length && /(produto|cardapio|cardápio|comida|lanche|mercado|comprar|pedido)/i.test(text)) {
     return 'Posso ajudar a encontrar. No momento, estes são alguns produtos cadastrados: ' + catalog.slice(0,5).map(item => item.name + ' (' + item.shop + ')').join(', ') + '. Qual produto ou categoria você procura?';
@@ -60,7 +60,7 @@ async function answerFor(message, catalog = []) {
             'Use somente os dados reais do catálogo abaixo para falar de produtos, preços e lojas. Nunca invente disponibilidade ou taxa de entrega. Se não houver correspondência, pergunte o que a pessoa procura.', 
             'Responda de forma breve, acolhedora e comercial, sem inventar fatos. Se o cliente pedir pessoa humana, ofereça encaminhamento.'
           ].join(' '),
-          text: 'CATÁLOGO ATUAL DO AYBODE (fonte do banco de dados): ' + JSON.stringify(catalog) + '\\nMensagem do cliente: ' + message
+          text: 'CATÁLOGO ATUAL DO AYBODE (fonte do banco de dados): ' + JSON.stringify(catalog) + '\nMensagem do cliente: ' + message
         })
       });
       const data = await response.json().catch(() => ({}));
