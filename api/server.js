@@ -312,6 +312,69 @@ app.get('/api/admin/dispatch-orders', auth(['admin']), async (req, res) => {
   return res.json(data || []);
 });
 
+// Robô Entregador: recomendações explicáveis; a atribuição continua sendo uma decisão humana.
+app.get('/api/admin/dispatch-recommendations', auth(['admin']), async (req, res) => {
+  const [{ data: orders, error: ordersError }, { data: couriers, error: couriersError }, { data: assigned, error: assignedError }] = await Promise.all([
+    req.supabase.from('orders')
+      .select('id,shop_id,total,delivery_address,status,created_at')
+      .eq('status', 'ready_for_pickup')
+      .is('courier_id', null)
+      .order('created_at')
+      .limit(100),
+    req.supabase.rpc('admin_list_couriers'),
+    req.supabase.from('orders')
+      .select('courier_id,status')
+      .not('courier_id', 'is', null)
+      .limit(500)
+  ]);
+  if (ordersError) return fail(res, ordersError, 'Não foi possível carregar pedidos para recomendação.');
+  if (couriersError) return fail(res, couriersError, 'Não foi possível carregar entregadores.');
+  if (assignedError) return fail(res, assignedError, 'Não foi possível calcular a carga dos entregadores.');
+
+  const activeStatuses = new Set(['assigned', 'out_for_delivery', 'picked_up']);
+  const loadByCourier = new Map();
+  for (const item of assigned || []) {
+    if (activeStatuses.has(item.status)) {
+      loadByCourier.set(item.courier_id, (loadByCourier.get(item.courier_id) || 0) + 1);
+    }
+  }
+  const available = (couriers || []).filter(courier => courier.availability === 'available');
+  const recommendations = (orders || []).map(order => {
+    const ranked = available.map(courier => {
+      const activeDeliveries = loadByCourier.get(courier.id) || 0;
+      const score = Math.max(0, 100 - activeDeliveries * 25);
+      return {
+        courierId: courier.id,
+        name: courier.full_name,
+        vehicleType: courier.vehicle_type,
+        availability: courier.availability,
+        activeDeliveries,
+        score,
+        reason: activeDeliveries === 0
+          ? 'Disponível e sem entrega em andamento.'
+          : 'Disponível; possui ' + activeDeliveries + ' entrega(s) em andamento.'
+      };
+    }).sort((a, b) => b.score - a.score || a.activeDeliveries - b.activeDeliveries);
+    return {
+      order: {
+        id: order.id,
+        shopId: order.shop_id,
+        total: order.total,
+        deliveryAddress: order.delivery_address,
+        createdAt: order.created_at
+      },
+      candidates: ranked.slice(0, 5),
+      status: ranked.length ? 'awaiting_human_choice' : 'no_courier_available'
+    };
+  });
+  return res.json({
+    policy: 'human_approval_required',
+    message: 'O robô recomenda; somente o administrador autorizado confirma a atribuição.',
+    scoring: 'Prioriza entregadores disponíveis com menor número de entregas ativas. Não usa GPS nem estima distância.',
+    recommendations
+  });
+});
+
 app.get('/api/admin/couriers', auth(['admin']), async (req, res) => {
   const { data, error } = await req.supabase.rpc('admin_list_couriers');
   if (error) return fail(res, error, 'Não foi possível carregar entregadores aprovados.');
