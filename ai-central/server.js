@@ -64,7 +64,7 @@ async function openaiReview(task, text) {
   const response = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
     headers: { authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "content-type": "application/json" },
-    body: JSON.stringify({ model: OPENAI_MODEL, input: `${task}\n\nDOCUMENTO:\n${text}` })
+    body: JSON.stringify({ model: OPENAI_MODEL, instructions: task, input: `DOCUMENTO:\n${text}` })
   });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error?.message || "Erro na API OpenAI.");
@@ -75,7 +75,7 @@ async function claudeReview(task, text) {
   const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": process.env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: ANTHROPIC_MODEL, max_tokens: 3500, messages: [{ role: "user", content: `${task}\n\nDOCUMENTO:\n${text}` }] })
+    body: JSON.stringify({ model: ANTHROPIC_MODEL, max_tokens: 3500, system: task, messages: [{ role: "user", content: `DOCUMENTO:\n${text}` }] })
   });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error?.message || "Erro na API Anthropic.");
