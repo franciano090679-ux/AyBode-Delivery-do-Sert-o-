@@ -1,7 +1,11 @@
 import http from "node:http";
+import { timingSafeEqual } from "node:crypto";
 
 const PORT = Number(process.env.PORT || 10000);
 const MAX_BODY = 1_000_000;
+const AUTH_WINDOW_MS = 15 * 60 * 1000;
+const AUTH_MAX_REQUESTS = 8;
+const authAttempts = new Map();
 const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-4.1-mini";
 const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || "claude-sonnet-4-20250514";
 
@@ -49,14 +53,14 @@ document.getElementById('run').addEventListener('click',async()=>{
 </script></body></html>`;
 
 function send(res, status, data, type = "application/json; charset=utf-8") {
-  res.writeHead(status, { "content-type": type, "cache-control": "no-store", "x-content-type-options": "nosniff" });
+  res.writeHead(status, { "content-type": type, "cache-control": "no-store", "x-content-type-options": "nosniff", "x-frame-options": "DENY", "referrer-policy": "no-referrer", "permissions-policy": "camera=(), microphone=(), geolocation=()" });
   res.end(type.startsWith("text/html") ? data : JSON.stringify(data));
 }
 async function readBody(req) {
   let raw = "";
   for await (const chunk of req) {
     raw += chunk;
-    if (raw.length > MAX_BODY) throw new Error("Corpo da requisição excede 1 MB.");
+    if (Buffer.byteLength(raw, "utf8") > MAX_BODY) throw new Error("Corpo da requisição excede 1 MB.");
   }
   return JSON.parse(raw || "{}");
 }
@@ -81,6 +85,23 @@ async function claudeReview(task, text) {
   if (!response.ok) throw new Error(data.error?.message || "Erro na API Anthropic.");
   return (data.content || []).filter(item => item.type === "text").map(item => item.text).join("\n") || "Claude não retornou texto.";
 }
+function tokenMatches(provided, expected) {
+  if (typeof provided !== "string" || typeof expected !== "string") return false;
+  const a = Buffer.from(provided, "utf8"), b = Buffer.from(expected, "utf8");
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+function rateLimited(req) {
+  const forwarded = req.headers["x-forwarded-for"];
+  const ip = (typeof forwarded === "string" ? forwarded.split(",")[0].trim() : req.socket.remoteAddress) || "unknown";
+  const now = Date.now();
+  const record = authAttempts.get(ip);
+  if (!record || now - record.start >= AUTH_WINDOW_MS) {
+    authAttempts.set(ip, { start: now, count: 1 });
+    return false;
+  }
+  record.count += 1;
+  return record.count > AUTH_MAX_REQUESTS;
+}
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
   if (req.method === "GET" && url.pathname === "/") return send(res, 200, html, "text/html; charset=utf-8");
@@ -91,7 +112,8 @@ const server = http.createServer(async (req, res) => {
     protected: Boolean(process.env.CENTRAL_ACCESS_TOKEN)
   });
   if (req.method === "POST" && url.pathname === "/api/analyze") {
-    if (!process.env.CENTRAL_ACCESS_TOKEN || req.headers["x-central-token"] !== process.env.CENTRAL_ACCESS_TOKEN)
+    if (rateLimited(req)) return send(res, 429, { error: "Muitas tentativas. Aguarde 15 minutos antes de tentar novamente." });
+    if (!process.env.CENTRAL_ACCESS_TOKEN || !tokenMatches(req.headers["x-central-token"], process.env.CENTRAL_ACCESS_TOKEN))
       return send(res, 401, { error: "Token de acesso inválido ou ainda não configurado." });
     if (!process.env.OPENAI_API_KEY || !process.env.ANTHROPIC_API_KEY)
       return send(res, 503, { error: "Configure OPENAI_API_KEY e ANTHROPIC_API_KEY nos segredos do serviço Render." });
