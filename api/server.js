@@ -100,6 +100,9 @@ function fail(res, error, fallback = 'Não foi possível concluir a operação.'
 app.get('/api/me', auth(), (req, res) => res.json(req.user));
 
 app.get('/api/delivery-fee', async (_req, res) => {
+  if (!supabaseAnon) {
+    return res.status(503).json({ error: 'Conexão com Supabase ainda não configurada.' });
+  }
   const { data, error } = await supabaseAnon.rpc('get_delivery_fee');
   if (error) return fail(res, error, 'Não foi possível consultar a taxa de entrega.');
   return res.json({ deliveryFee: Number(data || 0) });
