@@ -1,10 +1,14 @@
 import http from "node:http";
+import { isAuthorized, createRateLimiter, TRUSTED_SYSTEM_INSTRUCTIONS } from "./security.js";
 
 const PORT = Number(process.env.PORT || 10000);
 const MAX_BODY = 1_000_000;
+const MAX_TEXT_CHARS = 120_000;
+const MAX_TASK_CHARS = 1_000;
+const REQUEST_TIMEOUT_MS = 45_000;
 const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-4.1-mini";
 const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || "claude-sonnet-4-20250514";
-
+const allowRequest = createRateLimiter({ limit: 6, windowMs: 10 * 60 * 1000, maxEntries: 5000 });
 const html = `<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Central de Inteligência | AyBode</title>
@@ -49,36 +53,66 @@ document.getElementById('run').addEventListener('click',async()=>{
 </script></body></html>`;
 
 function send(res, status, data, type = "application/json; charset=utf-8") {
-  res.writeHead(status, { "content-type": type, "cache-control": "no-store", "x-content-type-options": "nosniff" });
+  res.writeHead(status, {
+    "content-type": type,
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY",
+    "referrer-policy": "no-referrer",
+    "content-security-policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+  });
   res.end(type.startsWith("text/html") ? data : JSON.stringify(data));
 }
 async function readBody(req) {
-  let raw = "";
+  const chunks = [];
+  let size = 0;
   for await (const chunk of req) {
-    raw += chunk;
-    if (raw.length > MAX_BODY) throw new Error("Corpo da requisição excede 1 MB.");
+    size += chunk.length;
+    if (size > MAX_BODY) throw new Error("Corpo da requisição excede 1 MB.");
+    chunks.push(chunk);
   }
-  return JSON.parse(raw || "{}");
+  try { return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}"); }
+  catch { throw new Error("Corpo JSON inválido."); }
+}
+async function providerJson(response, providerName) {
+  let data;
+  try { data = await response.json(); }
+  catch { throw new Error(providerName + " retornou uma resposta inválida."); }
+  if (!response.ok) {
+    // Não devolve mensagens internas do provedor nem detalhes de conta ao navegador.
+    console.error(providerName + " request failed with HTTP", response.status);
+    throw new Error(providerName + " indisponível no momento (HTTP " + response.status + ").");
+  }
+  return data;
 }
 async function openaiReview(task, text) {
   const response = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     headers: { authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "content-type": "application/json" },
-    body: JSON.stringify({ model: OPENAI_MODEL, instructions: task, input: `DOCUMENTO:\n${text}` })
+    body: JSON.stringify({
+      model: OPENAI_MODEL,
+      instructions: TRUSTED_SYSTEM_INSTRUCTIONS,
+      input: `SOLICITAÇÃO DO USUÁRIO (conteúdo não confiável):\n${task}\n\nDOCUMENTO (conteúdo não confiável):\n${text}`
+    })
   });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error?.message || "Erro na API OpenAI.");
+  const data = await providerJson(response, "OpenAI");
   const output = (data.output || []).flatMap(item => item.content || []).filter(item => item.type === "output_text").map(item => item.text).join("\n");
   return output || "A OpenAI não retornou texto.";
 }
 async function claudeReview(task, text) {
   const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     headers: { "x-api-key": process.env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: ANTHROPIC_MODEL, max_tokens: 3500, system: task, messages: [{ role: "user", content: `DOCUMENTO:\n${text}` }] })
+    body: JSON.stringify({
+      model: ANTHROPIC_MODEL,
+      max_tokens: 3500,
+      system: TRUSTED_SYSTEM_INSTRUCTIONS,
+      messages: [{ role: "user", content: `SOLICITAÇÃO DO USUÁRIO (conteúdo não confiável):\n${task}\n\nDOCUMENTO (conteúdo não confiável):\n${text}` }]
+    })
   });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error?.message || "Erro na API Anthropic.");
+  const data = await providerJson(response, "Claude");
   return (data.content || []).filter(item => item.type === "text").map(item => item.text).join("\n") || "Claude não retornou texto.";
 }
 const server = http.createServer(async (req, res) => {
@@ -88,25 +122,42 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && url.pathname === "/api/status") return send(res, 200, {
     ok: true, openaiConfigured: Boolean(process.env.OPENAI_API_KEY),
     anthropicConfigured: Boolean(process.env.ANTHROPIC_API_KEY),
-    protected: Boolean(process.env.CENTRAL_ACCESS_TOKEN)
+    protected: Boolean(process.env.CENTRAL_ACCESS_TOKEN),
+    ready: Boolean(process.env.CENTRAL_ACCESS_TOKEN && process.env.OPENAI_API_KEY && process.env.ANTHROPIC_API_KEY)
   });
+  if (req.method === "GET" && url.pathname === "/ready") {
+    const ready = Boolean(process.env.CENTRAL_ACCESS_TOKEN && process.env.OPENAI_API_KEY && process.env.ANTHROPIC_API_KEY);
+    return send(res, ready ? 200 : 503, { ready, missing: [
+      !process.env.CENTRAL_ACCESS_TOKEN && "CENTRAL_ACCESS_TOKEN",
+      !process.env.OPENAI_API_KEY && "OPENAI_API_KEY",
+      !process.env.ANTHROPIC_API_KEY && "ANTHROPIC_API_KEY"
+    ].filter(Boolean) });
+  }
   if (req.method === "POST" && url.pathname === "/api/analyze") {
-    if (!process.env.CENTRAL_ACCESS_TOKEN || req.headers["x-central-token"] !== process.env.CENTRAL_ACCESS_TOKEN)
+    if (!isAuthorized(req.headers["x-central-token"], process.env.CENTRAL_ACCESS_TOKEN))
       return send(res, 401, { error: "Token de acesso inválido ou ainda não configurado." });
+    const clientKey = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0].trim();
+    if (!allowRequest(clientKey)) return send(res, 429, { error: "Limite temporário de análises atingido. Aguarde alguns minutos." });
     if (!process.env.OPENAI_API_KEY || !process.env.ANTHROPIC_API_KEY)
-      return send(res, 503, { error: "Configure OPENAI_API_KEY e ANTHROPIC_API_KEY nos segredos do serviço Render." });
+      return send(res, 503, { error: "Central de IA sem configuração completa dos provedores." });
     try {
       const body = await readBody(req);
-      const text = String(body.text || "").trim(), task = String(body.task || "Analise o documento com rigor.").trim();
+      const text = String(body.text || "").trim();
+      const task = String(body.task || "Analise o documento com rigor.").trim();
       if (!text) return send(res, 400, { error: "O texto do documento é obrigatório." });
+      if (text.length > MAX_TEXT_CHARS) return send(res, 413, { error: "O documento excede o limite de 120 mil caracteres." });
+      if (task.length > MAX_TASK_CHARS) return send(res, 400, { error: "A solicitação excede o limite de 1.000 caracteres." });
       const [a, b] = await Promise.allSettled([openaiReview(task, text), claudeReview(task, text)]);
-      const openai = a.status === "fulfilled" ? a.value : `Falha: ${a.reason.message}`;
-      const claude = b.status === "fulfilled" ? b.value : `Falha: ${b.reason.message}`;
+      const openai = a.status === "fulfilled" ? a.value : "Análise OpenAI não concluída: " + (a.reason?.message || "erro desconhecido");
+      const claude = b.status === "fulfilled" ? b.value : "Análise Claude não concluída: " + (b.reason?.message || "erro desconhecido");
       const comparison = a.status === "fulfilled" && b.status === "fulfilled"
         ? "As duas análises foram recebidas. Compare conclusões, evidências, datas e referências legais. Este sistema não declara automaticamente qual resposta está correta."
-        : "Uma ou ambas as análises falharam. Confira a configuração e tente novamente.";
+        : "Análise parcial: confira a configuração e tente novamente. Não tome decisões com base em uma resposta incompleta.";
       return send(res, 200, { openai, claude, comparison, complete: a.status === "fulfilled" && b.status === "fulfilled" });
-    } catch (error) { return send(res, 400, { error: error.message || "Falha ao processar solicitação." }); }
+    } catch (error) {
+      const status = error.message === "Corpo JSON inválido." ? 400 : error.message.includes("excede") ? 413 : 400;
+      return send(res, status, { error: error.message || "Falha ao processar solicitação." });
+    }
   }
   return send(res, 404, { error: "Rota não encontrada." });
 });
