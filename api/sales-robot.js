@@ -5,8 +5,20 @@ import { rateLimit } from 'express-rate-limit';
 const clean = value => String(value ?? '').trim().slice(0, 500);
 const normalizePhone = value => String(value ?? '').replace(/[^\d+]/g, '').slice(0, 20);
 
-function replyFor(message) {
+function replyFor(message, catalog = []) {
   const text = String(message || '').toLowerCase();
+  const normalized = text.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+  const terms = normalized.split(/[^a-z0-9]+/).filter(word => word.length > 2 && !['qual','quais','para','com','uma','dos','das','por','tem','ter','voc','aqui','mais','como','onde'].includes(word));
+  const matches = catalog.filter(item => {
+    const haystack = (item.name + ' ' + item.description + ' ' + item.shop).normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+    return terms.some(term => haystack.includes(term));
+  }).slice(0, 5);
+  if (matches.length) {
+    return 'Encontrei estas opções no catálogo atual do AyBode:\\n' + matches.map(item => '• ' + item.name + ' — ' + Number(item.price).toLocaleString('pt-BR', {style:'currency',currency:'BRL'}) + ' (' + item.shop + ')').join('\\n') + '\\n\\nQuer saber mais sobre algum deles?';
+  }
+  if (catalog.length && /(produto|cardapio|cardápio|comida|lanche|mercado|comprar|pedido)/i.test(text)) {
+    return 'Posso ajudar a encontrar. No momento, estes são alguns produtos cadastrados: ' + catalog.slice(0,5).map(item => item.name + ' (' + item.shop + ')').join(', ') + '. Qual produto ou categoria você procura?';
+  }
   if (/entregador|entrega|frete/.test(text)) {
     return 'O AyBode conecta clientes, lojas e entregadores da cidade. Posso explicar como funciona para quem deseja trabalhar com entregas. Você quer falar sobre cadastro ou funcionamento?';
   }
@@ -28,7 +40,7 @@ function replyFor(message) {
   return 'Olá! Sou o Robô Vendedor do AyBode Delivery do Sertão. Posso explicar como funciona para clientes, lojistas, entregadores, vendedores parceiros e Células. O que você gostaria de conhecer?';
 }
 
-async function answerFor(message) {
+async function answerFor(message, catalog = []) {
   const centralUrl = String(process.env.AI_CENTRAL_URL || '').replace(/\/$/, '');
   const centralToken = process.env.CENTRAL_ACCESS_TOKEN;
   if (centralUrl && centralToken) {
@@ -45,9 +57,10 @@ async function answerFor(message) {
             'Nunca invente preços, planos, cobertura, prazos, políticas ou funcionalidades. Se não houver informação, diga que vai encaminhar para a equipe.',
             'Nunca peça senhas, códigos de autenticação, documentos completos, dados bancários ou dados de cartão.',
             'Cadastros e vendedores dependem de aprovação do proprietário. Não prometa aprovação automática.',
+            'Use somente os dados reais do catálogo abaixo para falar de produtos, preços e lojas. Nunca invente disponibilidade ou taxa de entrega. Se não houver correspondência, pergunte o que a pessoa procura.', 
             'Responda de forma breve, acolhedora e comercial, sem inventar fatos. Se o cliente pedir pessoa humana, ofereça encaminhamento.'
           ].join(' '),
-          text: 'Mensagem do cliente: ' + message
+          text: 'CATÁLOGO ATUAL DO AYBODE (fonte do banco de dados): ' + JSON.stringify(catalog) + '\\nMensagem do cliente: ' + message
         })
       });
       const data = await response.json().catch(() => ({}));
@@ -61,7 +74,7 @@ async function answerFor(message) {
       console.warn('Central de IA indisponível; usando respostas locais:', error.message);
     }
   }
-  return replyFor(message);
+  return replyFor(message, catalog);
 }
 
 function verifyMetaSignature(req, appSecret) {
@@ -80,6 +93,25 @@ export function registerSalesRobot(app) {
   const admin = supabaseUrl && serviceKey
     ? createClient(supabaseUrl, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } })
     : null;
+  const publicDb = supabaseUrl && process.env.SUPABASE_ANON_KEY
+    ? createClient(supabaseUrl, process.env.SUPABASE_ANON_KEY, { auth: { autoRefreshToken: false, persistSession: false } })
+    : null;
+
+  async function loadCatalog() {
+    const db = admin || publicDb;
+    if (!db) return [];
+    const [{ data: shops, error: shopsError }, { data: products, error: productsError }] = await Promise.all([
+      db.from('shops').select('id,business_name,is_open').eq('is_open', true).order('business_name').limit(80),
+      db.from('products').select('id,shop_id,name,description,price,stock_quantity,is_available').eq('is_available', true).order('name').limit(200)
+    ]);
+    if (shopsError || productsError) {
+      console.warn('Robô vendedor: catálogo indisponível:', shopsError?.message || productsError?.message);
+      return [];
+    }
+    const shopMap = new Map((shops || []).map(shop => [shop.id, shop.business_name]));
+    return (products || []).filter(product => shopMap.has(product.shop_id) && (product.stock_quantity == null || product.stock_quantity > 0))
+      .map(product => ({ name: product.name, description: product.description || '', price: Number(product.price), shop: shopMap.get(product.shop_id) }));
+  }
 
   async function storeInbound({ channel, message, name, phone, sellerCode, consent, conversationToken, providerMessageId }) {
     if (!admin) return null;
@@ -271,7 +303,8 @@ export function registerSalesRobot(app) {
       console.error('Robô vendedor: falha ao salvar conversa:', error.message);
       return null;
     });
-    const answer = await answerFor(message);
+    const catalog = await loadCatalog();
+    const answer = await answerFor(message, catalog);
     if (admin && stored?.conversationId) {
       await admin.from('sales_robot_messages').insert({
         conversation_id: stored.conversationId, direction: 'outbound', body: answer, delivery_status: 'sent'
@@ -309,7 +342,8 @@ export function registerSalesRobot(app) {
           const phone = normalizePhone(msg.from);
           const name = contacts.find(c => c.wa_id === msg.from)?.profile?.name || '';
           const body = clean(msg.text.body);
-          const answer = await answerFor(body);
+          const catalog = await loadCatalog();
+          const answer = await answerFor(body, catalog);
           const stored = await storeInbound({ channel: 'whatsapp', message: body, name, phone, consent: false, providerMessageId: msg.id }).catch(() => null);
           if (stored?.duplicate) continue;
           let outboundMessageId = null;
