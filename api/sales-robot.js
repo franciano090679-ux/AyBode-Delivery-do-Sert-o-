@@ -28,6 +28,42 @@ function replyFor(message) {
   return 'Olá! Sou o Robô Vendedor do AyBode Delivery do Sertão. Posso explicar como funciona para clientes, lojistas, entregadores, vendedores parceiros e Células. O que você gostaria de conhecer?';
 }
 
+async function answerFor(message) {
+  const centralUrl = String(process.env.AI_CENTRAL_URL || '').replace(/\\/$/, '');
+  const centralToken = process.env.CENTRAL_ACCESS_TOKEN;
+  if (centralUrl && centralToken) {
+    try {
+      const response = await fetch(centralUrl + '/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-central-token': centralToken },
+        signal: AbortSignal.timeout(15000),
+        body: JSON.stringify({
+          task: [
+            'Você é o Robô Vendedor oficial do AyBode Delivery do Sertão, em português brasileiro.',
+            'Ajude clientes, lojistas, entregadores, vendedores parceiros e responsáveis por Células.',
+            'Regras comerciais confirmadas: vendedor recebe 8%, colaborador responsável recebe 2% e AyBode fica com 90% do valor líquido efetivamente recebido; se não houver colaborador responsável ativo, a parte dele não é atribuída.',
+            'Nunca invente preços, planos, cobertura, prazos, políticas ou funcionalidades. Se não houver informação, diga que vai encaminhar para a equipe.',
+            'Nunca peça senhas, códigos de autenticação, documentos completos, dados bancários ou dados de cartão.',
+            'Cadastros e vendedores dependem de aprovação do proprietário. Não prometa aprovação automática.',
+            'Responda de forma breve, acolhedora e comercial, sem inventar fatos. Se o cliente pedir pessoa humana, ofereça encaminhamento.'
+          ].join(' '),
+          text: 'Mensagem do cliente: ' + message
+        })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.ok) {
+        const answer = String(data.openai || '').trim();
+        const fallback = String(data.claude || '').trim();
+        const selected = answer && !answer.startsWith('Falha:') ? answer : fallback;
+        if (selected && !selected.startsWith('Falha:')) return selected.slice(0, 1800);
+      }
+    } catch (error) {
+      console.warn('Central de IA indisponível; usando respostas locais:', error.message);
+    }
+  }
+  return replyFor(message);
+}
+
 function verifyMetaSignature(req, appSecret) {
   if (!appSecret || !req.rawBody) return false;
   const signature = req.get('x-hub-signature-256') || '';
@@ -229,7 +265,7 @@ export function registerSalesRobot(app) {
       console.error('Robô vendedor: falha ao salvar conversa:', error.message);
       return null;
     });
-    const answer = replyFor(message);
+    const answer = await answerFor(message);
     if (admin && stored?.conversationId) {
       await admin.from('sales_robot_messages').insert({
         conversation_id: stored.conversationId, direction: 'outbound', body: answer, delivery_status: 'sent'
@@ -267,7 +303,7 @@ export function registerSalesRobot(app) {
           const phone = normalizePhone(msg.from);
           const name = contacts.find(c => c.wa_id === msg.from)?.profile?.name || '';
           const body = clean(msg.text.body);
-          const answer = replyFor(body);
+          const answer = await answerFor(body);
           const stored = await storeInbound({ channel: 'whatsapp', message: body, name, phone, consent: false, providerMessageId: msg.id }).catch(() => null);
           if (stored?.duplicate) continue;
           let outboundMessageId = null;
