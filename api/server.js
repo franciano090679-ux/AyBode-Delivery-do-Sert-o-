@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import { createClient } from '@supabase/supabase-js';
 import { registerSalesRobot } from './sales-robot.js';
 import { buildDispatchRecommendations } from './dispatch-recommendations.js';
+import { registerSecurityGuard } from './security-guard.js';
 
 const app = express();
 app.set('trust proxy', 1); // Render reverse proxy: rate limiting uses the visitor IP.
@@ -77,6 +78,8 @@ function auth(roles = []) {
   };
 }
 
+registerSecurityGuard(app, { auth, supabaseUrl });
+
 function fail(res, error, fallback = 'Não foi possível concluir a operação.') {
   console.error('AyBode API:', error?.message || error);
   const message = String(error?.message || '');
@@ -86,6 +89,30 @@ function fail(res, error, fallback = 'Não foi possível concluir a operação.'
   }
   return res.status(400).json({ error: message || fallback });
 }
+
+app.get('/api/me', auth(), (req, res) => res.json(req.user));
+
+app.get('/api/delivery-fee', async (_req, res) => {
+  const { data, error } = await supabaseAnon.rpc('get_delivery_fee');
+  if (error) return fail(res, error, 'Não foi possível consultar a taxa de entrega.');
+  return res.json({ deliveryFee: Number(data || 0) });
+});
+
+app.get('/api/admin/delivery-fee', auth(['admin']), async (req, res) => {
+  const { data, error } = await req.supabase.rpc('admin_get_delivery_fee');
+  if (error) return fail(res, error, 'Não foi possível consultar a taxa de entrega.');
+  return res.json({ deliveryFee: Number(data || 0), editableBy: 'admin' });
+});
+
+app.patch('/api/admin/delivery-fee', auth(['admin']), async (req, res) => {
+  const fee = Number(req.body?.deliveryFee);
+  if (!Number.isFinite(fee) || fee < 0 || fee > 500) {
+    return res.status(400).json({ error: 'Informe uma taxa entre R$ 0,00 e R$ 500,00.' });
+  }
+  const { data, error } = await req.supabase.rpc('admin_set_delivery_fee', { p_fee: Math.round(fee * 100) / 100 });
+  if (error) return fail(res, error, 'Não foi possível atualizar a taxa de entrega.');
+  return res.json({ deliveryFee: Number(data), message: 'Taxa atualizada pelo Administrador Central.' });
+});
 
 app.get('/health', async (_req, res) => {
   if (!supabaseAnon) return res.status(503).json({ ok: false, authentication: 'not_configured' });
@@ -288,7 +315,7 @@ app.get('/api/orders', auth(), async (req, res) => {
   return res.json(data || []);
 });
 
-app.patch('/api/orders/:id/payment-status', auth(['admin','lojista']), async (req, res) => {
+app.patch('/api/orders/:id/payment-status', auth(['admin']), async (req, res) => {
   const orderId = numericId(req.params.id);
   if (!orderId) return res.status(400).json({ error: 'Pedido inválido.' });
   const paymentStatus = clean(req.body?.paymentStatus);
