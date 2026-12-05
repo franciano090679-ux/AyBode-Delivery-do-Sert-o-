@@ -6,6 +6,13 @@ on:
       - "index.html"
       - "scripts/check-admin-panel.mjs"
       - ".github/workflows/aybode-admin-panel-check.yml"
+  push:
+    branches:
+      - "feature/central-admin-robo-entregador"
+    paths:
+      - "index.html"
+      - "scripts/check-admin-panel.mjs"
+      - ".github/workflows/aybode-admin-panel-check.yml"
 
 jobs:
   validate:
