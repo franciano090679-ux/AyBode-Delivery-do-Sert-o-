@@ -15,7 +15,7 @@
   .aybode-bubble{max-width:88%;padding:10px 12px;border-radius:13px;font-size:13px;line-height:1.45;white-space:pre-wrap}
   .aybode-bubble.bot{align-self:flex-start;background:#f1e8dc;color:#30271f}
   .aybode-bubble.user{align-self:flex-end;background:#941d22;color:#fff}
-  #aybode-robot-form{display:flex;gap:7px;padding:10px;border-top:1px solid #eee4d8;background:#fff}
+  #aybode-robot-contact{padding:9px 12px 2px;background:#fffaf3;font-size:11px;color:#665d54}#aybode-robot-contact input[type=text],#aybode-robot-contact input[type=tel]{width:100%;border:1px solid #e2d8cd;border-radius:8px;padding:7px;margin:4px 0;font-size:11px}#aybode-robot-consent{display:flex;gap:6px;align-items:flex-start;margin:5px 0 2px}#aybode-robot-consent input{margin:2px 0 0}#aybode-robot-form{display:flex;gap:7px;padding:10px;border-top:1px solid #eee4d8;background:#fff}
   #aybode-robot-input{min-width:0;flex:1;border:1px solid #e2d8cd;border-radius:10px;padding:11px;font-size:13px}
   #aybode-robot-send{border:0;border-radius:10px;background:#941d22;color:#fff;padding:0 14px;font-weight:800}
   #aybode-robot-note{font-size:10px;color:#82786d;padding:0 12px 9px;background:#fff}
@@ -60,7 +60,7 @@
       const response = await fetch(API + '/api/sales/assistant', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message, conversationToken, sellerCode })
+        body: JSON.stringify({ message, conversationToken, sellerCode, name: root.querySelector('#aybode-robot-name').value, phone: root.querySelector('#aybode-robot-phone').value, consentToContact: root.querySelector('#aybode-robot-optin').checked })
       });
       const data = await response.json();
       if (data.conversationToken) conversationToken = data.conversationToken;
