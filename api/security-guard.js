@@ -68,6 +68,18 @@ export function registerSecurityGuard(app, { auth, supabaseUrl }) {
     if (now - old.strikeStart > 10 * 60_000) { old.strikeStart = now; old.strikes = 0; }
     old.requests += 1;
     activity.set(ip, old);
+    if (activity.size > 5000) {
+      for (const [key, entry] of activity) {
+        if (now - entry.start > 10 * 60_000) activity.delete(key);
+        if (activity.size <= 4000) break;
+      }
+    }
+    if (blocked.size > 5000) {
+      for (const [key, until] of blocked) {
+        if (until <= now) blocked.delete(key);
+        if (blocked.size <= 4000) break;
+      }
+    }
     return old;
   }
 
