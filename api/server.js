@@ -353,7 +353,7 @@ app.patch('/api/courier/availability', auth(['entregador']), async (req, res) =>
 app.get('/api/admin/registrations', auth(['admin']), async (req, res) => {
   const { data, error } = await req.supabase.from('users')
     .select('id,email,role,full_name,phone,status,created_at')
-    .in('role', ['lojista','entregador','cliente'])
+    .in('role', ['lojista','entregador','cliente','vendedor'])
     .order('created_at', { ascending: false });
   if (error) return fail(res, error, 'Não foi possível carregar os cadastros.');
   return res.json(data || []);
