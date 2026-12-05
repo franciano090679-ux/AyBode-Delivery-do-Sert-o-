@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#171717">
+<title>Área do Vendedor Parceiro | AyBode</title>
+<style>
+:root{--bg:#111;--panel:#1d1d1d;--gold:#f2bd35;--gold2:#d99a12;--muted:#b9b2a2;--line:#37332a;--cream:#fff8e8}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 85% 0,#3b2b08 0,transparent 30%),var(--bg);color:#fff;font-family:Inter,system-ui,Arial,sans-serif}
+a{color:inherit}.shell{max-width:1180px;margin:auto;padding:22px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}.brand{font-weight:900;letter-spacing:.08em;color:var(--gold);font-size:20px}.brand small{display:block;color:#eee;font-size:10px;letter-spacing:.18em;font-weight:600}.top a{border:1px solid var(--gold);border-radius:99px;padding:10px 16px;text-decoration:none;font-size:13px;color:var(--gold)}
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:24px;align-items:center;background:linear-gradient(125deg,#27231a,#171717 65%);border:1px solid #59451a;border-radius:24px;padding:clamp(20px,4vw,42px);overflow:hidden;box-shadow:0 18px 55px #0008}
+.kicker{color:var(--gold);font-size:12px;font-weight:900;letter-spacing:.2em;text-transform:uppercase}.hero h1{font-size:clamp(30px,5vw,52px);line-height:1.02;margin:12px 0}.hero h1 span{color:var(--gold)}.hero p{color:#d4cdbd;line-height:1.65;max-width:560px}.plaque{display:inline-block;background:var(--gold);color:#17130a;font-weight:1000;padding:12px 17px;border-radius:8px;box-shadow:5px 5px 0 #8b6417;transform:rotate(-1deg);margin:10px 0 18px;text-transform:uppercase;letter-spacing:.03em}.mascot{display:flex;justify-content:center;align-items:center;min-height:230px}.mascot img{max-width:100%;width:min(360px,100%);max-height:290px;object-fit:contain;filter:drop-shadow(0 18px 20px #0009)}
+.actions{display:flex;flex-wrap:wrap;gap:10px}.btn{border:0;border-radius:12px;padding:13px 18px;font-weight:900;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}.primary{background:var(--gold);color:#17130a}.secondary{border:1px solid #62512b;color:var(--gold);background:transparent}
+.notice{margin:18px 0;background:#242015;border:1px solid #57451b;color:#e9d9ad;padding:12px 15px;border-radius:12px;font-size:13px;line-height:1.5}
+.tabs{display:flex;gap:8px;overflow:auto;padding:4px 0 14px}.tab{background:#1e1e1e;color:#cfc7b8;border:1px solid var(--line);padding:11px 15px;border-radius:11px;white-space:nowrap;cursor:pointer;font-weight:750}.tab.active{background:var(--gold);color:#17130a;border-color:var(--gold)}
+.panel{display:none}.panel.active{display:block}.section-title{font-size:22px;margin:10px 0 16px}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.card{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:19px}.card label{display:block;color:var(--muted);font-size:12px}.value{font-size:30px;font-weight:900;color:var(--gold);margin-top:10px}.hint{font-size:12px;color:#9e9788;margin-top:7px}.split{display:grid;grid-template-columns:1fr 1fr;gap:14px}.empty{border:1px dashed #65552e;border-radius:15px;padding:25px;text-align:center;color:#c9c0ae;line-height:1.6}.empty b{display:block;color:var(--gold);margin-bottom:7px}
+.linkbox{display:flex;gap:8px;margin-top:12px}.linkbox input{flex:1;min-width:0;background:#111;border:1px solid #4a4029;border-radius:10px;padding:12px;color:#fff}.linkbox button{border:0;background:var(--gold);border-radius:10px;padding:0 16px;font-weight:900;cursor:pointer}
+footer{text-align:center;color:#817b6f;padding:28px 0 10px;font-size:12px}
+@media(max-width:760px){.shell{padding:14px}.hero{grid-template-columns:1fr;gap:4px}.mascot{min-height:160px;grid-row:1}.mascot img{max-height:210px;width:230px}.hero h1{font-size:34px}.cards{grid-template-columns:1fr}.split{grid-template-columns:1fr}.top{align-items:flex-start}.top a{font-size:11px}}
+</style>
+</head>
+<body>
+<div class="shell">
+<header class="top"><div class="brand">AYBODE <small>DELIVERY DO SERTÃO</small></div><a href="/">VOLTAR À PLATAFORMA ↗</a></header>
+<section class="hero">
+<div><div class="kicker">Programa de parceiros AyBode</div><h1>Venda mais.<br><span>Faça parte do Bode.</span></h1><div class="plaque">EU SOU UM VENDEDOR PARCEIRO!</div><p>Uma área feita para quem apresenta o AyBode, aproxima novos clientes e acompanha suas indicações, vendas e comissões em um só lugar.</p><div class="actions"><button class="btn primary" onclick="showTab('indicacoes')">MINHAS INDICAÇÕES</button><button class="btn secondary" onclick="showTab('painel')">VER MEU PAINEL</button></div></div>
+<div class="mascot"><img src="/assets/aybode-identidade.jpg" alt="Identidade visual do AyBode"></div>
+</section>
+<div class="notice"><b>Prévia da área do vendedor:</b> a identidade e a navegação estão montadas. Os números e listas só serão exibidos depois do acesso autenticado e da ligação com os registros reais — nenhum resultado fictício será mostrado.</div>
+<nav class="tabs" aria-label="Menu do vendedor">
+<button class="tab active" data-tab="painel" onclick="showTab('painel')">Visão geral</button><button class="tab" data-tab="indicacoes" onclick="showTab('indicacoes')">Meu link</button><button class="tab" data-tab="clientes" onclick="showTab('clientes')">Clientes</button><button class="tab" data-tab="vendas" onclick="showTab('vendas')">Vendas</button><button class="tab" data-tab="comissoes" onclick="showTab('comissoes')">Comissões</button><button class="tab" data-tab="historico" onclick="showTab('historico')">Histórico</button>
+</nav>
+<section class="panel active" id="painel"><h2 class="section-title">Meu painel</h2><div class="cards"><div class="card"><label>Clientes indicados</label><div class="value">—</div><div class="hint">Aguardando dados da conta</div></div><div class="card"><label>Vendas confirmadas</label><div class="value">—</div><div class="hint">Somente vendas registradas</div></div><div class="card"><label>Comissões liberadas</label><div class="value">—</div><div class="hint">Conforme regra vigente</div></div></div><div class="empty" style="margin-top:14px"><b>Bem-vindo ao time de vendedores parceiros!</b>Entre com sua conta de vendedor para carregar seus resultados pessoais.</div></section>
+<section class="panel" id="indicacoes"><h2 class="section-title">Meu link de indicação</h2><div class="card"><label>Seu endereço de divulgação</label><div class="linkbox"><input id="refLink" readonly value="Faça login para gerar seu link individual"><button onclick="copyRef()">COPIAR</button></div><p class="hint">Cada vendedor terá um código próprio. As indicações serão associadas à sua conta após o cadastro e a confirmação do sistema.</p></div></section>
+<section class="panel" id="clientes"><h2 class="section-title">Meus clientes</h2><div class="empty"><b>Seus clientes aparecerão aqui.</b>Por segurança, cada vendedor visualizará apenas os clientes vinculados ao seu próprio código.</div></section>
+<section class="panel" id="vendas"><h2 class="section-title">Minhas vendas</h2><div class="empty"><b>Nenhuma informação carregada.</b>As vendas serão listadas depois da autenticação e da integração com os pedidos confirmados do AyBode.</div></section>
+<section class="panel" id="comissoes"><h2 class="section-title">Minhas comissões</h2><div class="empty"><b>Área de comissões</b>O painel mostrará valores calculados sobre vendas elegíveis e pagamentos confirmados, respeitando as regras cadastradas pela administração.</div></section>
+<section class="panel" id="historico"><h2 class="section-title">Meu histórico</h2><div class="empty"><b>Seu histórico ficará organizado aqui.</b>Indicações, vendas, confirmações e comissões terão data e situação.</div></section>
+<footer>AyBode Delivery do Sertão • Área do Vendedor Parceiro</footer>
+</div>
+<script>
+function showTab(id){document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));}
+function copyRef(){const el=document.getElementById('refLink');if(el.value.startsWith('http')){el.select();navigator.clipboard?.writeText(el.value).then(()=>alert('Link copiado!')).catch(()=>alert('Não foi possível copiar neste navegador.'));}else alert('Entre na sua conta de vendedor para gerar seu link individual.');}
+</script>
+</body></html>
