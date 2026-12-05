@@ -120,7 +120,7 @@ export function registerSalesRobot(app) {
       await admin.from('sales_robot_conversations').update({ last_message_at: new Date().toISOString() })
         .eq('id', stored.conversationId).catch(() => {});
     }
-    return res.json({ reply: answer, handoff: /humano|atendente|pessoa/.test(message.toLowerCase()), saved: Boolean(stored?.conversationId) });
+    return res.json({ reply: answer, handoff: /humano|atendente|pessoa/.test(message.toLowerCase()), saved: Boolean(stored?.conversationId), conversationId: stored?.conversationId || null });
   });
 
   app.get('/webhooks/whatsapp', (req, res) => {
