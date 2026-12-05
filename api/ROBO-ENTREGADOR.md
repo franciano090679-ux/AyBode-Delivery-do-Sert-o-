@@ -8,10 +8,12 @@ O robô não atribui entregas automaticamente. Ele recomenda até cinco entregad
 
 Requer sessão Supabase válida de um usuário com perfil `admin` e status `approved`.
 
-A resposta contém `policy: human_approval_required`, pedidos prontos sem entregador e candidatos ordenados. Cada candidato inclui identificador, nome, veículo, disponibilidade, quantidade de entregas ativas, pontuação e justificativa.
+A resposta contém `policy: human_approval_required`, pedidos prontos sem entregador e candidatos ordenados. Cada candidato inclui `courierId` (ID real da tabela `couriers`), nome, veículo, disponibilidade, quantidade de entregas ativas, pontuação e justificativa.
 
 ## Limitações deliberadas
 - Não utiliza GPS nem calcula distância: o cadastro atual de entregadores não oferece coordenadas confiáveis.
+- A carga considera todos os pedidos `out_for_delivery`, consultados em páginas ordenadas por ID para evitar truncamento no limite padrão da API.
+- A consulta de entregadores usa o campo `courier_id` retornado pela função `admin_list_couriers`; não presume um campo `id` inexistente.
 - Não envia mensagens nem altera pedidos ao gerar recomendações.
 - A atribuição continua usando o endpoint existente `PATCH /api/admin/orders/:id/assign-courier`, protegido pelo perfil administrador e pela função SQL `admin_assign_delivery`.
 - Células municipais e outros perfis não recebem permissão administrativa por esta alteração.
@@ -20,3 +22,4 @@ A resposta contém `policy: human_approval_required`, pedidos prontos sem entreg
 1. Integrar a tela de recomendações ao painel administrativo.
 2. Testar com contas reais de administrador e entregador em ambiente de teste.
 3. Validar o comportamento no Render e só então publicar.
+4. A verificação de sintaxe da API foi adicionada ao GitHub Actions (`npm run check`); ainda é necessário aguardar e conferir o resultado do workflow e realizar testes integrados com contas de teste.
