@@ -152,14 +152,16 @@ export function registerSalesRobot(app) {
           const body = clean(msg.text.body);
           const answer = replyFor(body);
           const stored = await storeInbound({ channel: 'whatsapp', message: body, name, phone, consent: false }).catch(() => null);
+          let outboundMessageId = null;
           if (stored?.conversationId) {
-            await admin.from('sales_robot_messages').insert({
+            const { data: outbound } = await admin.from('sales_robot_messages').insert({
               conversation_id: stored.conversationId,
               direction: 'outbound',
               provider_message_id: null,
               body: answer,
               delivery_status: 'queued'
-            });
+            }).select('id').single();
+            outboundMessageId = outbound?.id || null;
           }
           const response = await fetch('https://graph.facebook.com/v22.0/' + phoneNumberId + '/messages', {
             method: 'POST',
@@ -173,11 +175,11 @@ export function registerSalesRobot(app) {
             })
           });
           const result = await response.json().catch(() => ({}));
-          if (stored?.conversationId) {
+          if (outboundMessageId) {
             await admin.from('sales_robot_messages').update({
               provider_message_id: result?.messages?.[0]?.id || null,
               delivery_status: response.ok ? 'sent' : 'failed'
-            }).eq('conversation_id', stored.conversationId).eq('direction', 'outbound').order('created_at', { ascending: false }).limit(1);
+            }).eq('id', outboundMessageId);
           }
         }
       }
