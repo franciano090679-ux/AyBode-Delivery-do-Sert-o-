@@ -1,0 +1,26 @@
+name: AyBode zero-cost demo checks
+on:
+  pull_request:
+    paths:
+      - 'demo/**'
+      - 'scripts/check-demo.mjs'
+      - '.github/workflows/aybode-demo-check.yml'
+  push:
+    branches:
+      - 'demo-zero-cost-aybode-2026-12-05'
+    paths:
+      - 'demo/**'
+      - 'scripts/check-demo.mjs'
+      - '.github/workflows/aybode-demo-check.yml'
+permissions:
+  contents: read
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Validate demo JavaScript and safety boundaries
+        run: node --test scripts/check-demo.mjs
