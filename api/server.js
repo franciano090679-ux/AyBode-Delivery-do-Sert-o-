@@ -324,7 +324,7 @@ app.get('/api/admin/dispatch-recommendations', auth(['admin']), async (req, res)
     req.supabase.rpc('admin_list_couriers')
   ]);
   if (ordersError) return fail(res, ordersError, 'Não foi possível carregar pedidos para recomendação.');
-  if (couriers.error) return fail(res, couriers.error, 'Não foi possível carregar entregadores.');
+  if (couriersError) return fail(res, couriersError, 'Não foi possível carregar entregadores.');
 
   // Conta todas as entregas em andamento em páginas para não truncar a carga no limite padrão da API.
   const assigned = [];
@@ -345,7 +345,7 @@ app.get('/api/admin/dispatch-recommendations', auth(['admin']), async (req, res)
     loadByCourier.set(item.courier_id, (loadByCourier.get(item.courier_id) || 0) + 1);
   }
   // admin_list_couriers retorna courier_id (não id); manter esse identificador evita candidatos sem ID.
-  const available = (couriers.data || []).filter(courier => courier.availability === 'available');
+  const available = (couriers || []).filter(courier => courier.availability === 'available');
   const recommendations = (orders || []).map(order => {
     const ranked = available.map(courier => {
       const activeDeliveries = loadByCourier.get(courier.courier_id) || 0;
