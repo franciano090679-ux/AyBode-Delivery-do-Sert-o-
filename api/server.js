@@ -443,6 +443,31 @@ app.post('/api/admin/cells/:id/collaborators', auth(['admin']), async (req, res)
   return res.status(201).json(data);
 });
 
+
+app.get('/api/admin/cell-funding-requests', auth(['admin']), async (req, res) => {
+  const { data, error } = await req.supabase.from('cell_funding_requests')
+    .select('id,cell_id,amount,reason,status,requested_at,reviewed_at,admin_note,city_cells(city,state)')
+    .order('requested_at', { ascending: false });
+  if (error) return fail(res, error, 'Não foi possível carregar as solicitações das Células.');
+  return res.json(data || []);
+});
+
+app.patch('/api/admin/cell-funding-requests/:id', auth(['admin']), async (req, res) => {
+  const requestId = numericId(req.params.id);
+  const status = clean(req.body?.status);
+  const adminNote = clean(req.body?.adminNote);
+  if (!requestId || !['approved','rejected'].includes(status)) {
+    return res.status(400).json({ error: 'Solicitação ou decisão inválida.' });
+  }
+  const { data, error } = await req.supabase.from('cell_funding_requests')
+    .update({ status, reviewed_by: req.user.id, reviewed_at: new Date().toISOString(), admin_note: adminNote || null })
+    .eq('id', requestId).eq('status', 'pending')
+    .select('id,cell_id,amount,reason,status,reviewed_at,admin_note').maybeSingle();
+  if (error) return fail(res, error, 'Não foi possível registrar a decisão.');
+  if (!data) return res.status(404).json({ error: 'Solicitação não encontrada ou já analisada.' });
+  return res.json(data);
+});
+
 app.use((err, _req, res, _next) => {
   console.error(err);
   return res.status(500).json({ error: 'Erro interno.' });
