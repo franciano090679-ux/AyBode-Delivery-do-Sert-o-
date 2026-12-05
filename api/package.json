@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "check": "node --check server.js && node --check sales-robot.js && node --check dispatch-recommendations.js && node --check test/dispatch-recommendations.test.js",
+    "test": "node --test"
   },
   "engines": {
     "node": ">=20"

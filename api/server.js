@@ -3,6 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import { createClient } from '@supabase/supabase-js';
 import { registerSalesRobot } from './sales-robot.js';
+import { buildDispatchRecommendations } from './dispatch-recommendations.js';
 
 const app = express();
 app.set('trust proxy', 1); // Render reverse proxy: rate limiting uses the visitor IP.
@@ -310,6 +311,38 @@ app.get('/api/admin/dispatch-orders', auth(['admin']), async (req, res) => {
     .order('created_at');
   if (error) return fail(res, error, 'Não foi possível carregar pedidos para distribuição.');
   return res.json(data || []);
+});
+
+// Robô Entregador: recomendações explicáveis; a atribuição continua sendo uma decisão humana.
+app.get('/api/admin/dispatch-recommendations', auth(['admin']), async (req, res) => {
+  const [{ data: orders, error: ordersError }, { data: couriers, error: couriersError }] = await Promise.all([
+    req.supabase.from('orders')
+      .select('id,shop_id,total,delivery_address,status,created_at')
+      .eq('status', 'ready_for_pickup')
+      .is('courier_id', null)
+      .order('created_at')
+      .limit(100),
+    req.supabase.rpc('admin_list_couriers')
+  ]);
+  if (ordersError) return fail(res, ordersError, 'Não foi possível carregar pedidos para recomendação.');
+  if (couriersError) return fail(res, couriersError, 'Não foi possível carregar entregadores.');
+
+  // Conta todas as entregas em andamento em páginas para não truncar a carga no limite padrão da API.
+  const assigned = [];
+  const pageSize = 1000;
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await req.supabase.from('orders')
+      .select('courier_id')
+      .eq('status', 'out_for_delivery')
+      .not('courier_id', 'is', null)
+      .order('id', { ascending: true })
+      .range(from, from + pageSize - 1);
+    if (error) return fail(res, error, 'Não foi possível calcular a carga dos entregadores.');
+    assigned.push(...(data || []));
+    if (!data || data.length < pageSize) break;
+  }
+
+  return res.json(buildDispatchRecommendations({ orders: orders || [], couriers: couriers || [], assigned }));
 });
 
 app.get('/api/admin/couriers', auth(['admin']), async (req, res) => {
