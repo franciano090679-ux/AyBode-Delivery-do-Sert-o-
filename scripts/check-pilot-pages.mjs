@@ -4,10 +4,10 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const candidates = [
-  'consumidor.html',
-  'loja.html',
-  'celula-tamboril.html',
-  'owner.html'
+  '../consumidor.html',
+  '../loja.html',
+  '../celula-tamboril.html',
+  '../owner.html'
 ];
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'aybode-html-check-'));
 let checked = 0;
