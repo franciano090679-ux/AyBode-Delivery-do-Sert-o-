@@ -334,6 +334,7 @@ app.get('/api/admin/dispatch-recommendations', auth(['admin']), async (req, res)
       .select('courier_id')
       .eq('status', 'out_for_delivery')
       .not('courier_id', 'is', null)
+      .order('id', { ascending: true })
       .range(from, from + pageSize - 1);
     if (error) return fail(res, error, 'Não foi possível calcular a carga dos entregadores.');
     assigned.push(...(data || []));
