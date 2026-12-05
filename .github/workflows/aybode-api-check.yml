@@ -13,16 +13,22 @@ on:
       - ".github/workflows/aybode-api-check.yml"
 
 jobs:
-  syntax:
+  quality-and-security:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: "22.23.4"
+      - name: Install locked production and development dependencies
+        working-directory: api
+        run: npm ci --ignore-scripts
       - name: Validate API JavaScript syntax
         working-directory: api
         run: npm run check
-      - name: Run dispatch recommendation tests
+      - name: Run automated API tests
         working-directory: api
         run: npm test
+      - name: Audit production dependencies
+        working-directory: api
+        run: npm audit --omit=dev --audit-level=moderate
