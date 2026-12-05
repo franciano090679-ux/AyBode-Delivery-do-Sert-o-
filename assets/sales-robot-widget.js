@@ -35,7 +35,7 @@
   const panel = root.querySelector('#aybode-robot-panel');
   const messages = root.querySelector('#aybode-robot-messages');
   const input = root.querySelector('#aybode-robot-input');
-  let conversationId = null;
+  let conversationToken = null;
   const sellerCode = new URLSearchParams(window.location.search).get('ref') || null;
   const add = (text, who) => {
     const bubble = document.createElement('div');
@@ -60,10 +60,10 @@
       const response = await fetch(API + '/api/sales/assistant', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message, conversationId, sellerCode })
+        body: JSON.stringify({ message, conversationToken, sellerCode })
       });
       const data = await response.json();
-      if (data.conversationId) conversationId = data.conversationId;
+      if (data.conversationToken) conversationToken = data.conversationToken;
       waiting.textContent = response.ok ? (data.reply || 'Não consegui responder agora.') : (data.error || 'Atendimento temporariamente indisponível.');
     } catch (_error) {
       waiting.textContent = 'Não consegui conectar ao atendimento agora. Tente novamente em instantes.';
