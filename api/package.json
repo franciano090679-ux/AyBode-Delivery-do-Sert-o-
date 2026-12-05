@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check sales-robot.js && node --check dispatch-recommendations.js && node --check test/dispatch-recommendations.test.js",
+    "check": "node --check server.js && node --check sales-robot.js && node --check dispatch-recommendations.js && node --check security-guard.js && node --check test/dispatch-recommendations.test.js && node --check test/security-guard.test.js && node --check ../scripts/check-pilot-pages.mjs && node ../scripts/check-pilot-pages.mjs",
     "test": "node --test"
   },
   "engines": {
