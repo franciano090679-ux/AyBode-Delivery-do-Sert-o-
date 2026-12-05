@@ -3,6 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import { createClient } from '@supabase/supabase-js';
 import { registerSalesRobot } from './sales-robot.js';
+import { registerConsumerAssistant } from './consumer-assistant.js';
 import { buildDispatchRecommendations } from './dispatch-recommendations.js';
 import { registerSecurityGuard } from './security-guard.js';
 
@@ -76,6 +77,9 @@ function auth(roles = []) {
 }
 
 registerSecurityGuard(app, { auth, supabaseUrl });
+
+// Consumer assistant reads only the approved public catalog and does not collect leads or contact data.
+registerConsumerAssistant(app, { supabaseAnon });
 
 // Register after the global guard so every API route, including the sales robot, is monitored.
 registerSalesRobot(app);
