@@ -29,7 +29,7 @@ function replyFor(message) {
 }
 
 async function answerFor(message) {
-  const centralUrl = String(process.env.AI_CENTRAL_URL || '').replace(/\\/$/, '');
+  const centralUrl = String(process.env.AI_CENTRAL_URL || '').replace(/\/$/, '');
   const centralToken = process.env.CENTRAL_ACCESS_TOKEN;
   if (centralUrl && centralToken) {
     try {
