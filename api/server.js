@@ -6,6 +6,7 @@ import { registerSalesRobot } from './sales-robot.js';
 import { registerConsumerAssistant } from './consumer-assistant.js';
 import { buildDispatchRecommendations } from './dispatch-recommendations.js';
 import { registerSecurityGuard } from './security-guard.js';
+import { parseAllowedOrigins, isAllowedOrigin } from './cors-policy.js';
 
 const app = express();
 app.set('trust proxy', 1); // Render reverse proxy: rate limiting uses the visitor IP.
@@ -18,12 +19,14 @@ const supabaseAnon = supabaseUrl && supabaseKey
     })
   : null;
 
-const allowedOrigins = process.env.APP_ORIGIN
-  ? process.env.APP_ORIGIN.split(',').map(value => value.trim()).filter(Boolean)
-  : true;
+const allowedOrigins = parseAllowedOrigins(process.env.APP_ORIGIN);
 
 app.use(helmet());
-app.use(cors({ origin: allowedOrigins }));
+app.use(cors({
+  origin(origin, callback) {
+    callback(null, isAllowedOrigin(origin, allowedOrigins));
+  }
+}));
 app.use(express.json({ limit: '32kb', verify: (req, _res, buffer) => { req.rawBody = Buffer.from(buffer); } }));
 app.get('/healthz', (_req, res) => res.json({ ok: true, service: 'aybode-api' }));
 
