@@ -6,7 +6,7 @@ on:
   push:
     branches: [ai-central-prompt-isolation-2026-12-05]
 jobs:
-  syntax:
+  syntax-and-tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -14,4 +14,6 @@ jobs:
         with:
           node-version: 20
       - name: Validar sintaxe
-        run: node --check ai-central/server.js
+        run: npm --prefix ai-central run check
+      - name: Executar testes de segurança
+        run: npm --prefix ai-central test
