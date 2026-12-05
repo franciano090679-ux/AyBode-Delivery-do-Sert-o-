@@ -23,12 +23,12 @@ button:disabled{opacity:.55}.muted{font-size:13px;color:#697586}.status{padding:
 .result{white-space:pre-wrap;overflow-wrap:anywhere;background:#f8fafc;border:1px solid #e1e6eb;border-radius:10px;padding:14px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:680px){.grid{grid-template-columns:1fr}body{padding:12px}}
 </style></head><body><main class="wrap">
-<header><h1>Central de Inteligência Integrada</h1><p>AyBode Delivery do Sertão · ChatGPT + Claude</p><div id="status" class="status">Verificando configuração…</div></header>
-<section class="panel"><h2>Análise cruzada</h2><p>Envie texto de edital, documento ou tarefa. Os dois modelos analisam separadamente. Confira fontes e decisões importantes antes de agir.</p>
+<header><h1>Central de Inteligência Integrada</h1><p>AyBode Delivery do Sertão · Inteligência Artificial</p><div id="status" class="status">Verificando configuração…</div></header>
+<section class="panel"><h2>Análise cruzada</h2><p>Envie texto de edital, documento ou tarefa. A OpenAI funciona como provedora principal; Claude é opcional para segunda análise. Confira fontes e decisões importantes antes de agir.</p>
 <label for="token">Token de acesso</label><input id="token" type="password" autocomplete="off" placeholder="Token fornecido pelo administrador">
 <label for="task">O que deve ser analisado?</label><input id="task" value="Analise o conteúdo, identifique riscos, inconsistências e pontos que exigem conferência. Não invente fatos ou fontes.">
 <label for="content">Texto do documento</label><textarea id="content" placeholder="Cole aqui o texto que deseja analisar. Não envie senhas, dados bancários ou dados pessoais desnecessários."></textarea>
-<button id="run">Enviar para análise dupla</button><p class="muted" id="msg">O documento será enviado aos provedores OpenAI e Anthropic quando as chaves estiverem configuradas no servidor.</p></section>
+<button id="run">Analisar documento</button><p class="muted" id="msg">A análise usa a OpenAI quando configurada. Claude só é chamado se a segunda chave também estiver configurada. O uso da API pode gerar cobrança do provedor.</p></section>
 <section class="panel"><h2>Resultados</h2><div class="grid"><div><h3>ChatGPT / OpenAI</h3><div id="openai" class="result">Aguardando análise.</div></div><div><h3>Claude / Anthropic</h3><div id="claude" class="result">Aguardando análise.</div></div></div><h3>Conferência</h3><div id="comparison" class="result">A comparação aparecerá após as duas respostas.</div></section>
 <p class="muted">Protótipo operacional independente. Não altera os sistemas nem bancos de dados existentes.</p>
 </main><script>
@@ -38,7 +38,7 @@ document.getElementById('run').addEventListener('click',async()=>{
  const btn=document.getElementById('run'),msg=document.getElementById('msg');
  const text=document.getElementById('content').value.trim();
  if(!text){msg.textContent='Cole o texto do documento antes de enviar.';return;}
- btn.disabled=true;msg.textContent='Enviando para os dois modelos…';
+ btn.disabled=true;msg.textContent='Enviando para análise…';
  for(const id of ['openai','claude','comparison'])document.getElementById(id).textContent='Analisando…';
  try{
   const res=await fetch('/api/analyze',{method:'POST',headers:{'Content-Type':'application/json','x-central-token':document.getElementById('token').value},body:JSON.stringify({task:document.getElementById('task').value,text})});
@@ -123,14 +123,13 @@ const server = http.createServer(async (req, res) => {
     ok: true, openaiConfigured: Boolean(process.env.OPENAI_API_KEY),
     anthropicConfigured: Boolean(process.env.ANTHROPIC_API_KEY),
     protected: Boolean(process.env.CENTRAL_ACCESS_TOKEN),
-    ready: Boolean(process.env.CENTRAL_ACCESS_TOKEN && process.env.OPENAI_API_KEY && process.env.ANTHROPIC_API_KEY)
+    ready: Boolean(process.env.CENTRAL_ACCESS_TOKEN && (process.env.OPENAI_API_KEY || process.env.ANTHROPIC_API_KEY))
   });
   if (req.method === "GET" && url.pathname === "/ready") {
-    const ready = Boolean(process.env.CENTRAL_ACCESS_TOKEN && process.env.OPENAI_API_KEY && process.env.ANTHROPIC_API_KEY);
+    const ready = Boolean(process.env.CENTRAL_ACCESS_TOKEN && (process.env.OPENAI_API_KEY || process.env.ANTHROPIC_API_KEY));
     return send(res, ready ? 200 : 503, { ready, missing: [
       !process.env.CENTRAL_ACCESS_TOKEN && "CENTRAL_ACCESS_TOKEN",
-      !process.env.OPENAI_API_KEY && "OPENAI_API_KEY",
-      !process.env.ANTHROPIC_API_KEY && "ANTHROPIC_API_KEY"
+      !process.env.OPENAI_API_KEY && !process.env.ANTHROPIC_API_KEY && "OPENAI_API_KEY ou ANTHROPIC_API_KEY"
     ].filter(Boolean) });
   }
   if (req.method === "POST" && url.pathname === "/api/analyze") {
@@ -140,8 +139,8 @@ const server = http.createServer(async (req, res) => {
     if (!allowRequest(clientKey)) return send(res, 429, { error: "Limite temporário de solicitações atingido. Aguarde alguns minutos." });
     if (!isAuthorized(req.headers["x-central-token"], process.env.CENTRAL_ACCESS_TOKEN))
       return send(res, 401, { error: "Token de acesso inválido ou ainda não configurado." });
-    if (!process.env.OPENAI_API_KEY || !process.env.ANTHROPIC_API_KEY)
-      return send(res, 503, { error: "Central de IA sem configuração completa dos provedores." });
+    if (!process.env.OPENAI_API_KEY && !process.env.ANTHROPIC_API_KEY)
+      return send(res, 503, { error: "Configure ao menos uma chave de provedor de IA." });
     try {
       const body = await readBody(req);
       const text = String(body.text || "").trim();
@@ -149,13 +148,24 @@ const server = http.createServer(async (req, res) => {
       if (!text) return send(res, 400, { error: "O texto do documento é obrigatório." });
       if (text.length > MAX_TEXT_CHARS) return send(res, 413, { error: "O documento excede o limite de 120 mil caracteres." });
       if (task.length > MAX_TASK_CHARS) return send(res, 400, { error: "A solicitação excede o limite de 1.000 caracteres." });
-      const [a, b] = await Promise.allSettled([openaiReview(task, text), claudeReview(task, text)]);
-      const openai = a.status === "fulfilled" ? a.value : "Análise OpenAI não concluída: " + (a.reason?.message || "erro desconhecido");
-      const claude = b.status === "fulfilled" ? b.value : "Análise Claude não concluída: " + (b.reason?.message || "erro desconhecido");
-      const comparison = a.status === "fulfilled" && b.status === "fulfilled"
-        ? "As duas análises foram recebidas. Compare conclusões, evidências, datas e referências legais. Este sistema não declara automaticamente qual resposta está correta."
-        : "Análise parcial: confira a configuração e tente novamente. Não tome decisões com base em uma resposta incompleta.";
-      return send(res, 200, { openai, claude, comparison, complete: a.status === "fulfilled" && b.status === "fulfilled" });
+      const providers = [];
+      if (process.env.OPENAI_API_KEY) providers.push(["openai", openaiReview(task, text)]);
+      if (process.env.ANTHROPIC_API_KEY) providers.push(["claude", claudeReview(task, text)]);
+      const results = await Promise.allSettled(providers.map(([, promise]) => promise));
+      const output = { openai: "OpenAI não configurada.", claude: "Claude não configurado." };
+      let successes = 0;
+      results.forEach((result, index) => {
+        const [name] = providers[index];
+        if (result.status === "fulfilled") { output[name] = result.value; successes += 1; }
+        else output[name] = "Análise não concluída: " + (result.reason?.message || "erro desconhecido");
+      });
+      const complete = successes === providers.length && providers.length > 0;
+      const comparison = providers.length === 2 && complete
+        ? "As duas análises foram recebidas. Compare conclusões, evidências, datas e referências legais. O sistema não declara automaticamente qual resposta está correta."
+        : successes === 1
+          ? "Análise concluída por um provedor. A segunda análise é opcional e não está configurada ou não foi concluída."
+          : "Nenhuma análise foi concluída. Confira a configuração e tente novamente.";
+      return send(res, successes ? 200 : 502, { ...output, comparison, complete });
     } catch (error) {
       const status = error.message === "Corpo JSON inválido." ? 400 : error.message.includes("excede") ? 413 : 400;
       return send(res, status, { error: error.message || "Falha ao processar solicitação." });
