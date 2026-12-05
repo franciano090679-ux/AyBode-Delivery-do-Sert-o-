@@ -133,7 +133,7 @@ export function registerSalesRobot(app) {
       .reduce((sum, item) => sum + Number(item.seller_amount || 0), 0);
     return res.json({
       seller: { id: seller.id, referralCode: seller.referral_code, status: seller.status, cell: seller.city_cells, collaborator: seller.city_collaborators },
-      referralLink: (process.env.APP_ORIGIN || 'https://aybode-delivery-sertao.onrender.com') + '/?ref=' + encodeURIComponent(seller.referral_code),
+      referralLink: process.env.APP_ORIGIN ? process.env.APP_ORIGIN.replace(/\\/$/, '') + '/?ref=' + encodeURIComponent(seller.referral_code) : null,
       totals: { leads: (leads || []).length, commissions: total, paidCommissions: paid },
       leads: leads || [],
       commissions: commissions || []
