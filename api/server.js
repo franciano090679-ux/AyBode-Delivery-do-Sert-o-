@@ -444,6 +444,30 @@ app.post('/api/admin/cells/:id/collaborators', auth(['admin']), async (req, res)
 });
 
 
+
+app.get('/api/admin/city-collaborators', auth(['admin']), async (req, res) => {
+  const { data, error } = await req.supabase.from('city_collaborators')
+    .select('id,cell_id,full_name,role_title,salary_multiplier,status,created_at,city_cells(city,state)')
+    .order('created_at', { ascending: false });
+  if (error) return fail(res, error, 'Não foi possível carregar os colaboradores das Células.');
+  return res.json(data || []);
+});
+
+app.patch('/api/admin/city-collaborators/:id/status', auth(['admin']), async (req, res) => {
+  const collaboratorId = numericId(req.params.id);
+  const status = clean(req.body?.status);
+  if (!collaboratorId || !['active','inactive','pending_review'].includes(status)) {
+    return res.status(400).json({ error: 'Colaborador ou situação inválida.' });
+  }
+  const { data, error } = await req.supabase.from('city_collaborators')
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq('id', collaboratorId)
+    .select('id,cell_id,full_name,status,salary_multiplier').maybeSingle();
+  if (error) return fail(res, error, 'Não foi possível atualizar o colaborador.');
+  if (!data) return res.status(404).json({ error: 'Colaborador não encontrado.' });
+  return res.json(data);
+});
+
 app.get('/api/admin/cell-funding-requests', auth(['admin']), async (req, res) => {
   const { data, error } = await req.supabase.from('cell_funding_requests')
     .select('id,cell_id,amount,reason,status,requested_at,reviewed_at,admin_note,city_cells(city,state)')
