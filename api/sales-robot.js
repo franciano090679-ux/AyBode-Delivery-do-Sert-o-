@@ -92,13 +92,19 @@ export function registerSalesRobot(app) {
     const code = clean(sellerCode);
     if (code) {
       const { data: seller } = await admin.from('salespeople')
-        .select('id').eq('referral_code', code).eq('status', 'active').maybeSingle();
+        .select('id,collaborator_id').eq('referral_code', code).eq('status', 'active').maybeSingle();
       sellerId = seller?.id || null;
+    }
+    let collaboratorId = null;
+    if (sellerId) {
+      const { data: sellerProfile } = await admin.from('salespeople').select('collaborator_id').eq('id', sellerId).maybeSingle();
+      collaboratorId = sellerProfile?.collaborator_id || null;
     }
     let leadId = null;
     if (consent && (name || phone)) {
       const { data: lead } = await admin.from('sales_robot_leads').insert({
         seller_id: sellerId,
+        collaborator_id: collaboratorId,
         source: channel,
         full_name: clean(name) || null,
         phone_e164: normalizePhone(phone) || null,
