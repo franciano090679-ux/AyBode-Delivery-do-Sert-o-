@@ -134,10 +134,12 @@ const server = http.createServer(async (req, res) => {
     ].filter(Boolean) });
   }
   if (req.method === "POST" && url.pathname === "/api/analyze") {
+    // O proxy de borda acrescenta o endereço do cliente ao final da cadeia X-Forwarded-For.
+    const forwarded = String(req.headers["x-forwarded-for"] || "");
+    const clientKey = forwarded ? forwarded.split(",").pop().trim() : String(req.socket.remoteAddress || "unknown");
+    if (!allowRequest(clientKey)) return send(res, 429, { error: "Limite temporário de solicitações atingido. Aguarde alguns minutos." });
     if (!isAuthorized(req.headers["x-central-token"], process.env.CENTRAL_ACCESS_TOKEN))
       return send(res, 401, { error: "Token de acesso inválido ou ainda não configurado." });
-    const clientKey = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0].trim();
-    if (!allowRequest(clientKey)) return send(res, 429, { error: "Limite temporário de análises atingido. Aguarde alguns minutos." });
     if (!process.env.OPENAI_API_KEY || !process.env.ANTHROPIC_API_KEY)
       return send(res, 503, { error: "Central de IA sem configuração completa dos provedores." });
     try {
