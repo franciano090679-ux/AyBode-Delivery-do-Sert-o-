@@ -293,3 +293,223 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.set_order_payment_status(bigint, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.set_order_payment_status(bigint, text) TO authenticated;
+
+
+-- Public catalog checkout may read the single delivery-fee value; writes remain owner-only.
+CREATE OR REPLACE FUNCTION app_private.read_delivery_fee_internal()
+RETURNS numeric
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+  SELECT COALESCE(
+    (SELECT numeric_value FROM public.platform_settings WHERE setting_key = 'delivery_fee'),
+    0.00
+  );
+$function$;
+REVOKE ALL ON FUNCTION app_private.read_delivery_fee_internal() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app_private.read_delivery_fee_internal() TO anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.get_delivery_fee()
+RETURNS numeric
+LANGUAGE sql
+SECURITY INVOKER
+SET search_path TO ''
+AS $function$
+  SELECT app_private.read_delivery_fee_internal();
+$function$;
+REVOKE ALL ON FUNCTION public.get_delivery_fee() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_delivery_fee() TO anon, authenticated;
+
+-- Keep privileged business logic in the non-exposed app_private schema.
+CREATE OR REPLACE FUNCTION app_private.admin_list_couriers_internal()
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+BEGIN
+  IF (SELECT auth.uid()) IS NULL
+     OR (SELECT app_private.current_user_role()) IS DISTINCT FROM 'admin' THEN
+    RAISE EXCEPTION 'Somente o administrador pode consultar entregadores' USING ERRCODE = '42501';
+  END IF;
+  RETURN COALESCE((
+    SELECT jsonb_agg(jsonb_build_object(
+      'courier_id', c.id,
+      'user_id', u.id,
+      'full_name', u.full_name,
+      'email', u.email,
+      'phone', u.phone,
+      'vehicle_type', c.vehicle_type,
+      'availability', c.availability
+    ) ORDER BY u.full_name)
+    FROM public.couriers c
+    JOIN public.users u ON u.id = c.user_id
+    WHERE u.role = 'entregador' AND u.status = 'approved'
+  ), '[]'::jsonb);
+END;
+$function$;
+REVOKE ALL ON FUNCTION app_private.admin_list_couriers_internal() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION app_private.admin_list_couriers_internal() TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.admin_list_couriers()
+RETURNS jsonb
+LANGUAGE sql
+SECURITY INVOKER
+SET search_path TO ''
+AS $function$
+  SELECT app_private.admin_list_couriers_internal();
+$function$;
+REVOKE ALL ON FUNCTION public.admin_list_couriers() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_list_couriers() TO authenticated;
+
+CREATE OR REPLACE FUNCTION app_private.admin_assign_delivery_internal(
+  p_order_id bigint,
+  p_courier_id bigint
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+  v_admin_id bigint;
+  v_order record;
+  v_courier record;
+BEGIN
+  IF (SELECT auth.uid()) IS NULL
+     OR (SELECT app_private.current_user_role()) IS DISTINCT FROM 'admin' THEN
+    RAISE EXCEPTION 'Somente o administrador pode escolher o entregador' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT id INTO v_admin_id
+  FROM public.users
+  WHERE auth_user_id = (SELECT auth.uid())
+    AND role = 'admin' AND status = 'approved';
+
+  SELECT id, status, courier_id INTO v_order
+  FROM public.orders WHERE id = p_order_id FOR UPDATE;
+
+  IF v_order.id IS NULL THEN
+    RAISE EXCEPTION 'Pedido não encontrado' USING ERRCODE = 'P0002';
+  END IF;
+  IF v_order.status <> 'ready_for_pickup' OR v_order.courier_id IS NOT NULL THEN
+    RAISE EXCEPTION 'Este pedido não está aguardando entregador' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT c.id, c.user_id, u.full_name, c.availability INTO v_courier
+  FROM public.couriers c
+  JOIN public.users u ON u.id = c.user_id
+  WHERE c.id = p_courier_id AND u.role = 'entregador' AND u.status = 'approved'
+  FOR UPDATE OF c;
+
+  IF v_courier.id IS NULL THEN
+    RAISE EXCEPTION 'Entregador não encontrado ou não aprovado' USING ERRCODE = '42501';
+  END IF;
+  IF v_courier.availability IS DISTINCT FROM 'available' THEN
+    RAISE EXCEPTION 'O entregador precisa estar disponível para receber uma entrega.' USING ERRCODE = '42501';
+  END IF;
+
+  UPDATE public.orders
+     SET courier_id = v_courier.id, status = 'out_for_delivery', updated_at = now()
+   WHERE id = p_order_id;
+  UPDATE public.couriers SET availability = 'busy' WHERE id = v_courier.id;
+
+  INSERT INTO public.order_events(order_id, actor_user_id, old_status, new_status, note)
+  VALUES (p_order_id, v_admin_id, 'ready_for_pickup', 'out_for_delivery', 'Entregador escolhido pelo administrador');
+  INSERT INTO public.audit_log(actor_user_id, action, entity, entity_id)
+  VALUES (v_admin_id, 'delivery_assigned', 'order', p_order_id);
+
+  RETURN jsonb_build_object('order_id', p_order_id, 'courier_id', v_courier.id,
+                            'courier_name', v_courier.full_name, 'status', 'out_for_delivery');
+END;
+$function$;
+REVOKE ALL ON FUNCTION app_private.admin_assign_delivery_internal(bigint, bigint) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION app_private.admin_assign_delivery_internal(bigint, bigint) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.admin_assign_delivery(p_order_id bigint, p_courier_id bigint)
+RETURNS jsonb
+LANGUAGE sql
+SECURITY INVOKER
+SET search_path TO ''
+AS $function$
+  SELECT app_private.admin_assign_delivery_internal(p_order_id, p_courier_id);
+$function$;
+REVOKE ALL ON FUNCTION public.admin_assign_delivery(bigint, bigint) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_assign_delivery(bigint, bigint) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.admin_create_city_cell(p_user_id bigint, p_city text, p_state text DEFAULT 'PI')
+RETURNS bigint
+LANGUAGE sql
+SECURITY INVOKER
+SET search_path TO ''
+AS $function$
+  SELECT app_private.admin_create_city_cell(p_user_id, p_city, p_state);
+$function$;
+REVOKE ALL ON FUNCTION public.admin_create_city_cell(bigint, text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_create_city_cell(bigint, text, text) TO authenticated;
+
+CREATE OR REPLACE FUNCTION app_private.set_order_payment_status_internal(
+  p_order_id bigint,
+  p_payment_status text
+)
+RETURNS public.orders
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+  v_user public.users%ROWTYPE;
+  v_order public.orders%ROWTYPE;
+  v_previous_status text;
+BEGIN
+  IF (SELECT auth.uid()) IS NULL THEN
+    RAISE EXCEPTION 'Autenticação necessária.' USING ERRCODE = '28000';
+  END IF;
+  IF p_payment_status NOT IN ('paid', 'pending') THEN
+    RAISE EXCEPTION 'Situação de recebimento inválida.' USING ERRCODE = '22023';
+  END IF;
+
+  SELECT * INTO v_user
+  FROM public.users
+  WHERE auth_user_id = (SELECT auth.uid())
+    AND status = 'approved'
+    AND role = 'admin'
+  LIMIT 1;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Somente o Administrador Central pode confirmar pagamentos manualmente.' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT o.* INTO v_order
+  FROM public.orders o
+  WHERE o.id = p_order_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Pedido não encontrado.' USING ERRCODE = 'P0002';
+  END IF;
+
+  v_previous_status := v_order.payment_status;
+  UPDATE public.orders
+     SET payment_status = p_payment_status, updated_at = now()
+   WHERE id = p_order_id
+   RETURNING * INTO v_order;
+
+  INSERT INTO public.audit_log(actor_user_id, action, entity, entity_id, details)
+  VALUES (v_user.id, 'payment_status:' || p_payment_status, 'order', p_order_id,
+          jsonb_build_object('previous_status', v_previous_status, 'new_status', p_payment_status));
+  RETURN v_order;
+END;
+$function$;
+REVOKE ALL ON FUNCTION app_private.set_order_payment_status_internal(bigint, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION app_private.set_order_payment_status_internal(bigint, text) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.set_order_payment_status(p_order_id bigint, p_payment_status text)
+RETURNS public.orders
+LANGUAGE sql
+SECURITY INVOKER
+SET search_path TO ''
+AS $function$
+  SELECT app_private.set_order_payment_status_internal(p_order_id, p_payment_status);
+$function$;
+REVOKE ALL ON FUNCTION public.set_order_payment_status(bigint, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.set_order_payment_status(bigint, text) TO authenticated;
