@@ -1,7 +1,7 @@
 # AyBode Delivery do Sertão — preparação do piloto de Tamboril
 
 ## O que esta entrega prepara
-- consumidor.html: interface do consumidor com conta, catálogo de lojas aprovadas e abertas, sacola de uma loja por pedido, criação de pedido, histórico, solicitação de cadastro de loja e atendimento inicial do Robô Consumidor.
+- consumidor.html: interface do consumidor com conta, catálogo de lojas aprovadas e abertas, sacola de uma loja por pedido, criação de pedido, histórico, solicitação de cadastro de loja e Robô Consumidor separado, que responde somente com base no catálogo público e não coleta leads nem dados de contato.
 - loja.html: painel do lojista para abrir/fechar a loja, cadastrar produtos, ajustar preço/estoque/disponibilidade e acompanhar pedidos e itens. Fotos são exibidas por URL HTTPS; upload direto de arquivos ainda não está incluído.
 - celula-tamboril.html: cadastro seguro da responsável municipal. A própria responsável define a senha; a página não concede privilégios de Célula.
 - api/security-guard.js: monitora padrões de requisição suspeitos, volume anormal, falhas de autorização e bloqueios temporários; registra eventos para consulta exclusiva do administrador.
