@@ -44,7 +44,7 @@ export function registerSalesRobot(app) {
     ? createClient(supabaseUrl, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } })
     : null;
 
-  async function storeInbound({ channel, message, name, phone, sellerCode, consent }) {
+  async function storeInbound({ channel, message, name, phone, sellerCode, consent, conversationId: reqConversationId }) {
     if (!admin) return null;
     let sellerId = null;
     const code = clean(sellerCode);
@@ -65,19 +65,37 @@ export function registerSalesRobot(app) {
       }).select('id').single();
       leadId = lead?.id || null;
     }
-    const { data: conversation } = await admin.from('sales_robot_conversations').insert({
-      channel,
-      external_contact_id: channel === 'whatsapp' ? normalizePhone(phone) : null,
-      phone_e164: normalizePhone(phone) || null,
-      seller_id: sellerId,
-      lead_id: leadId
-    }).select('id').single();
+    let conversation = null;
+    if (channel === 'whatsapp' && phone) {
+      const { data } = await admin.from('sales_robot_conversations')
+        .select('id,seller_id,lead_id').eq('channel', 'whatsapp')
+        .eq('external_contact_id', normalizePhone(phone)).eq('state', 'open')
+        .order('last_message_at', { ascending: false }).limit(1).maybeSingle();
+      conversation = data;
+    } else if (channel === 'platform' && Number.isSafeInteger(Number(reqConversationId))) {
+      const { data } = await admin.from('sales_robot_conversations')
+        .select('id,seller_id,lead_id').eq('id', Number(reqConversationId))
+        .eq('channel', 'platform').maybeSingle();
+      conversation = data;
+    }
+    if (!conversation) {
+      const { data } = await admin.from('sales_robot_conversations').insert({
+        channel,
+        external_contact_id: channel === 'whatsapp' ? normalizePhone(phone) : null,
+        phone_e164: normalizePhone(phone) || null,
+        seller_id: sellerId,
+        lead_id: leadId
+      }).select('id,seller_id,lead_id').single();
+      conversation = data;
+    }
     if (conversation?.id) {
       await admin.from('sales_robot_messages').insert({
         conversation_id: conversation.id, direction: 'inbound', body: clean(message), delivery_status: 'received'
       });
+      await admin.from('sales_robot_conversations').update({ last_message_at: new Date().toISOString() })
+        .eq('id', conversation.id);
     }
-    return { conversationId: conversation?.id || null, leadId, sellerId };
+    return { conversationId: conversation?.id || null, leadId: conversation?.lead_id || leadId, sellerId: conversation?.seller_id || sellerId };
   }
 
   app.post('/api/sales/assistant', async (req, res) => {
@@ -89,7 +107,7 @@ export function registerSalesRobot(app) {
     const phone = consent ? normalizePhone(req.body?.phone) : '';
     const stored = await storeInbound({
       channel: 'platform', message, name, phone,
-      sellerCode: req.body?.sellerCode, consent
+      sellerCode: req.body?.sellerCode, consent, conversationId: req.body?.conversationId
     }).catch(error => {
       console.error('Robô vendedor: falha ao salvar conversa:', error.message);
       return null;
