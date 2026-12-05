@@ -104,6 +104,114 @@ export function registerSalesRobot(app) {
     return { conversationId: conversation?.id || null, conversationToken: conversation?.public_token || null, leadId: conversation?.lead_id || leadId, sellerId: conversation?.seller_id || sellerId };
   }
 
+  app.get('/api/seller/dashboard', async (req, res) => {
+    const token = String(req.headers.authorization || '').replace(/^Bearer\\s+/i, '').trim();
+    if (!token || !supabaseUrl || !process.env.SUPABASE_ANON_KEY) return res.sendStatus(401);
+    const userClient = createClient(supabaseUrl, process.env.SUPABASE_ANON_KEY, {
+      global: { headers: { Authorization: 'Bearer ' + token } },
+      auth: { autoRefreshToken: false, persistSession: false }
+    });
+    const { data: authData, error: authError } = await userClient.auth.getUser(token);
+    if (authError || !authData?.user) return res.sendStatus(401);
+    const { data: profile } = await userClient.from('users')
+      .select('id,role,status').eq('email', authData.user.email.toLowerCase()).maybeSingle();
+    if (!profile || profile.role !== 'vendedor' || profile.status !== 'approved') return res.sendStatus(403);
+    const { data: seller, error } = await userClient.from('salespeople')
+      .select('id,referral_code,status,city_cells(city,state),city_collaborators(full_name)')
+      .eq('user_id', profile.id).maybeSingle();
+    if (error) return res.status(500).json({ error: 'Não foi possível carregar o perfil do vendedor.' });
+    if (!seller) return res.status(404).json({ error: 'Perfil de vendedor não encontrado.' });
+    const [{ data: leads, error: leadsError }, { data: commissions, error: commissionsError }] = await Promise.all([
+      userClient.from('sales_robot_leads').select('id,source,full_name,stage,created_at')
+        .eq('seller_id', seller.id).order('created_at', { ascending: false }).limit(100),
+      userClient.from('sales_commissions').select('id,net_received,seller_amount,status,confirmed_at,paid_at')
+        .eq('seller_id', seller.id).order('created_at', { ascending: false }).limit(100)
+    ]);
+    if (leadsError || commissionsError) return res.status(500).json({ error: 'Não foi possível carregar os resultados.' });
+    const total = (commissions || []).reduce((sum, item) => sum + Number(item.seller_amount || 0), 0);
+    const paid = (commissions || []).filter(item => item.status === 'paid')
+      .reduce((sum, item) => sum + Number(item.seller_amount || 0), 0);
+    return res.json({
+      seller: { id: seller.id, referralCode: seller.referral_code, status: seller.status, cell: seller.city_cells, collaborator: seller.city_collaborators },
+      referralLink: (process.env.APP_ORIGIN || 'https://aybode-delivery-sertao.onrender.com') + '/?ref=' + encodeURIComponent(seller.referral_code),
+      totals: { leads: (leads || []).length, commissions: total, paidCommissions: paid },
+      leads: leads || [],
+      commissions: commissions || []
+    });
+  });
+
+  app.post('/api/admin/salespeople', async (req, res) => {
+    const token = String(req.headers.authorization || '').replace(/^Bearer\\s+/i, '').trim();
+    if (!token || !supabaseUrl || !process.env.SUPABASE_ANON_KEY) return res.sendStatus(401);
+    const userClient = createClient(supabaseUrl, process.env.SUPABASE_ANON_KEY, {
+      global: { headers: { Authorization: 'Bearer ' + token } },
+      auth: { autoRefreshToken: false, persistSession: false }
+    });
+    const { data: authData, error: authError } = await userClient.auth.getUser(token);
+    if (authError || !authData?.user) return res.sendStatus(401);
+    const { data: adminProfile } = await userClient.from('users')
+      .select('id,role,status').eq('email', authData.user.email.toLowerCase()).maybeSingle();
+    if (!adminProfile || adminProfile.role !== 'admin' || adminProfile.status !== 'approved') return res.sendStatus(403);
+    if (!admin) return res.status(503).json({ error: 'Configuração administrativa do servidor pendente.' });
+    const userId = Number(req.body?.userId);
+    const cellId = Number(req.body?.cellId);
+    const collaboratorId = req.body?.collaboratorId == null ? null : Number(req.body.collaboratorId);
+    const referralCode = clean(req.body?.referralCode).toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 32);
+    if (!Number.isSafeInteger(userId) || userId < 1 || !Number.isSafeInteger(cellId) || cellId < 1 || referralCode.length < 5) {
+      return res.status(400).json({ error: 'Informe usuário, Célula e código de indicação válido (mínimo 5 caracteres).' });
+    }
+    const { data: cell } = await admin.from('city_cells').select('id,status').eq('id', cellId).maybeSingle();
+    if (!cell || cell.status !== 'active') return res.status(400).json({ error: 'Célula inexistente ou inativa.' });
+    if (collaboratorId) {
+      const { data: collaborator } = await admin.from('city_collaborators').select('id,cell_id,status')
+        .eq('id', collaboratorId).maybeSingle();
+      if (!collaborator || collaborator.cell_id !== cellId || collaborator.status !== 'active') {
+        return res.status(400).json({ error: 'Colaborador não pertence à Célula ou não está ativo.' });
+      }
+    }
+    const { data: user } = await admin.from('users').select('id,role').eq('id', userId).maybeSingle();
+    if (!user || !['cliente','vendedor'].includes(user.role)) return res.status(400).json({ error: 'Usuário não encontrado ou perfil incompatível.' });
+    const { data: created, error } = await admin.from('salespeople').insert({
+      user_id: userId, cell_id: cellId, collaborator_id: collaboratorId,
+      referral_code: referralCode, status: 'pending'
+    }).select('id,user_id,cell_id,collaborator_id,referral_code,status').single();
+    if (error) return res.status(400).json({ error: 'Não foi possível criar o cadastro. Verifique se o usuário ou código já está vinculado.' });
+    const { error: updateError } = await admin.from('users').update({ role: 'vendedor', status: 'pending', updated_at: new Date().toISOString() }).eq('id', userId);
+    if (updateError) {
+      await admin.from('salespeople').delete().eq('id', created.id);
+      return res.status(500).json({ error: 'Cadastro criado, mas não foi possível colocar a conta em análise.' });
+    }
+    return res.status(201).json(created);
+  });
+
+  app.patch('/api/admin/salespeople/:id/status', async (req, res) => {
+    const token = String(req.headers.authorization || '').replace(/^Bearer\\s+/i, '').trim();
+    if (!token || !supabaseUrl || !process.env.SUPABASE_ANON_KEY) return res.sendStatus(401);
+    const userClient = createClient(supabaseUrl, process.env.SUPABASE_ANON_KEY, {
+      global: { headers: { Authorization: 'Bearer ' + token } },
+      auth: { autoRefreshToken: false, persistSession: false }
+    });
+    const { data: authData, error: authError } = await userClient.auth.getUser(token);
+    if (authError || !authData?.user) return res.sendStatus(401);
+    const { data: adminProfile } = await userClient.from('users')
+      .select('id,role,status').eq('email', authData.user.email.toLowerCase()).maybeSingle();
+    if (!adminProfile || adminProfile.role !== 'admin' || adminProfile.status !== 'approved') return res.sendStatus(403);
+    if (!admin) return res.status(503).json({ error: 'Configuração administrativa do servidor pendente.' });
+    const sellerId = Number(req.params.id);
+    const status = clean(req.body?.status);
+    if (!Number.isSafeInteger(sellerId) || sellerId < 1 || !['active','blocked'].includes(status)) {
+      return res.status(400).json({ error: 'Vendedor ou situação inválida.' });
+    }
+    const { data: seller, error } = await admin.from('salespeople').update({ status, updated_at: new Date().toISOString() })
+      .eq('id', sellerId).select('id,user_id,status').maybeSingle();
+    if (error || !seller) return res.status(404).json({ error: 'Vendedor não encontrado.' });
+    const { error: userError } = await admin.from('users').update({
+      role: 'vendedor', status: status === 'active' ? 'approved' : 'blocked', updated_at: new Date().toISOString()
+    }).eq('id', seller.user_id);
+    if (userError) return res.status(500).json({ error: 'Não foi possível atualizar a conta vinculada.' });
+    return res.json(seller);
+  });
+
   const chatLimiter = rateLimit({ windowMs: 60 * 1000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false, message: { error: 'Muitas mensagens em pouco tempo. Aguarde um minuto.' } });
 
   app.post('/api/sales/assistant', chatLimiter, async (req, res) => {
