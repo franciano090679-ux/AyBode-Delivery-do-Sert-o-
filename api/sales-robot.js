@@ -107,9 +107,10 @@ export function registerSalesRobot(app) {
   const chatLimiter = rateLimit({ windowMs: 60 * 1000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false, message: { error: 'Muitas mensagens em pouco tempo. Aguarde um minuto.' } });
 
   app.post('/api/sales/assistant', chatLimiter, async (req, res) => {
-    const message = clean(req.body?.message);
-    if (!message) return res.status(400).json({ error: 'Digite uma mensagem.' });
-    if (message.length > 500) return res.status(400).json({ error: 'Mensagem muito longa.' });
+    const rawMessage = String(req.body?.message ?? '').trim();
+    if (!rawMessage) return res.status(400).json({ error: 'Digite uma mensagem.' });
+    if (rawMessage.length > 500) return res.status(400).json({ error: 'Mensagem muito longa.' });
+    const message = clean(rawMessage);
     const consent = req.body?.consentToContact === true;
     const name = consent ? clean(req.body?.name) : '';
     const phone = consent ? normalizePhone(req.body?.phone) : '';
