@@ -26,8 +26,8 @@ export function buildConsumerReply(message, catalog) {
     Number(item.price).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) +
     ' · ' + item.shop);
   return {
-    reply: 'Encontrei estas opções no catálogo atual de Tamboril:\\n' + lines.join('\\n') +
-      '\\n\\nOs preços e a disponibilidade são os informados pelas lojas no momento da consulta.',
+    reply: 'Encontrei estas opções no catálogo atual de Tamboril:\n' + lines.join('\n') +
+      '\n\nOs preços e a disponibilidade são os informados pelas lojas no momento da consulta.',
     matches: matches.map(item => ({
       product_id: item.id,
       shop_id: item.shop_id,
