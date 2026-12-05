@@ -177,9 +177,11 @@ BEGIN
     p_net_received_cents / 100.0, v_seller_cents / 100.0,
     v_collaborator_cents / 100.0, v_aybode_cents / 100.0, 'pending'
   )
-  ON CONFLICT (external_payment_id) DO UPDATE
-    SET external_payment_id = EXCLUDED.external_payment_id
-  RETURNING id INTO v_commission_id;
+  ON CONFLICT (external_payment_id) DO NOTHING;
+
+  SELECT id INTO v_commission_id
+  FROM public.sales_commissions
+  WHERE external_payment_id = trim(p_external_payment_id);
 
   RETURN v_commission_id;
 END;
