@@ -436,25 +436,29 @@ async function loadAdminRegistrations() {
       info.append(element("small", "", (roleLabels[user.role] || user.role) + " · " + user.email));
       info.append(element("small", "", statusLabels[user.status] || user.status));
       row.append(info);
-      const nextStatus = user.status === "approved" ? "blocked" : "approved";
-      const action = element("button", user.status === "approved" ? "secondary" : "", nextStatus === "approved" ? "Aprovar cadastro" : "Bloquear acesso");
-      action.type = "button";
-      action.addEventListener("click", async () => {
-        const verb = nextStatus === "approved" ? "aprovar" : "bloquear";
-        if (!window.confirm("Confirma " + verb + " o acesso de " + (user.full_name || user.email) + "?")) return;
-        action.disabled = true;
-        try {
-          await apiRequest("/api/admin/users/" + user.id + "/status", {
-            method: "PATCH",
-            body: JSON.stringify({ status: nextStatus })
-          });
-          await loadAdminRegistrations();
-        } catch (error) {
-          action.disabled = false;
-          showMessage(error.message, true);
-        }
-      });
-      row.append(action);
+      if (["lojista", "entregador", "cliente"].includes(user.role)) {
+        const nextStatus = user.status === "approved" ? "blocked" : "approved";
+        const action = element("button", user.status === "approved" ? "secondary" : "", nextStatus === "approved" ? "Aprovar cadastro" : "Bloquear acesso");
+        action.type = "button";
+        action.addEventListener("click", async () => {
+          const verb = nextStatus === "approved" ? "aprovar" : "bloquear";
+          if (!window.confirm("Confirma " + verb + " o acesso de " + (user.full_name || user.email) + "?")) return;
+          action.disabled = true;
+          try {
+            await apiRequest("/api/admin/users/" + user.id + "/status", {
+              method: "PATCH",
+              body: JSON.stringify({ status: nextStatus })
+            });
+            await loadAdminRegistrations();
+          } catch (error) {
+            action.disabled = false;
+            showMessage(error.message, true);
+          }
+        });
+        row.append(action);
+      } else {
+        row.append(element("small", "", "Aprovação gerenciada no módulo próprio."));
+      }
       target.append(row);
     }
   } catch (error) {
