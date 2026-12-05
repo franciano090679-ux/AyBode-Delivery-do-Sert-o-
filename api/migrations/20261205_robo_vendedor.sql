@@ -118,3 +118,67 @@ CREATE POLICY commissions_read_owner_or_admin ON public.sales_commissions
 REVOKE ALL ON public.sales_robot_conversations FROM anon, authenticated;
 REVOKE ALL ON public.sales_robot_messages FROM anon, authenticated;
 REVOKE INSERT, UPDATE, DELETE ON public.salespeople, public.sales_robot_leads, public.sales_commissions FROM anon, authenticated;
+
+
+-- Registro financeiro idempotente: somente o servidor/service_role pode chamar.
+-- O valor recebido é informado em centavos inteiros para evitar erros de ponto flutuante.
+CREATE OR REPLACE FUNCTION public.record_sales_commission(
+  p_seller_id BIGINT,
+  p_external_payment_id TEXT,
+  p_net_received_cents BIGINT,
+  p_lead_id BIGINT DEFAULT NULL
+) RETURNS BIGINT
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_collaborator_id BIGINT;
+  v_collaborator_status TEXT;
+  v_seller_cents BIGINT;
+  v_collaborator_cents BIGINT;
+  v_aybode_cents BIGINT;
+  v_commission_id BIGINT;
+BEGIN
+  IF p_net_received_cents IS NULL OR p_net_received_cents < 0 OR p_net_received_cents > 100000000000 THEN
+    RAISE EXCEPTION 'Valor líquido inválido';
+  END IF;
+  IF length(trim(coalesce(p_external_payment_id,''))) < 3 THEN
+    RAISE EXCEPTION 'Identificador de pagamento obrigatório';
+  END IF;
+
+  SELECT sp.collaborator_id INTO v_collaborator_id
+  FROM public.salespeople sp
+  WHERE sp.id = p_seller_id AND sp.status = 'active'
+  FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Vendedor não encontrado ou inativo'; END IF;
+
+  v_collaborator_cents := 0;
+  IF v_collaborator_id IS NOT NULL THEN
+    SELECT status INTO v_collaborator_status
+    FROM public.city_collaborators WHERE id = v_collaborator_id;
+    IF v_collaborator_status IS DISTINCT FROM 'active' THEN
+      RAISE EXCEPTION 'Colaborador responsável não está ativo';
+    END IF;
+    v_collaborator_cents := (p_net_received_cents * 2 + 50) / 100;
+  END IF;
+
+  v_seller_cents := (p_net_received_cents * 8 + 50) / 100;
+  v_aybode_cents := p_net_received_cents - v_seller_cents - v_collaborator_cents;
+
+  INSERT INTO public.sales_commissions (
+    seller_id, collaborator_id, lead_id, external_payment_id,
+    net_received, seller_amount, collaborator_amount, aybode_amount, status
+  ) VALUES (
+    p_seller_id, v_collaborator_id, p_lead_id, trim(p_external_payment_id),
+    p_net_received_cents / 100.0, v_seller_cents / 100.0,
+    v_collaborator_cents / 100.0, v_aybode_cents / 100.0, 'pending'
+  )
+  RETURNING id INTO v_commission_id;
+
+  RETURN v_commission_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.record_sales_commission(BIGINT,TEXT,BIGINT,BIGINT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.record_sales_commission(BIGINT,TEXT,BIGINT,BIGINT) TO service_role;
