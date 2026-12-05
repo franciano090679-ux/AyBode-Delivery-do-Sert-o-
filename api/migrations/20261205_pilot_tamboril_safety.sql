@@ -677,3 +677,49 @@ BEGIN
   );
 END;
 $function$;
+
+
+-- A municipal cell can only be assigned to an account whose email has been verified.
+CREATE OR REPLACE FUNCTION app_private.admin_create_city_cell(
+  p_user_id bigint,
+  p_city text,
+  p_state text DEFAULT 'PI'
+)
+RETURNS bigint
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+  v_cell_id bigint;
+BEGIN
+  IF (SELECT app_private.current_user_role()) IS DISTINCT FROM 'admin' THEN
+    RAISE EXCEPTION 'Somente o administrador central pode criar Células.' USING ERRCODE = '42501';
+  END IF;
+  IF p_city IS NULL OR length(trim(p_city)) < 2
+     OR p_state IS NULL OR length(trim(p_state)) <> 2 THEN
+    RAISE EXCEPTION 'Informe cidade e UF válidas.' USING ERRCODE = '22023';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.users u
+    JOIN auth.users au ON au.id = u.auth_user_id
+    WHERE u.id = p_user_id
+      AND u.status = 'approved'
+      AND u.role IN ('cliente','celula')
+      AND au.email_confirmed_at IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'A responsável precisa ter conta aprovada e e-mail confirmado antes de receber a Célula.' USING ERRCODE = '42501';
+  END IF;
+
+  UPDATE public.users
+     SET role = 'celula', updated_at = now()
+   WHERE id = p_user_id;
+  INSERT INTO public.city_cells(user_id, city, state)
+  VALUES (p_user_id, trim(p_city), upper(trim(p_state)))
+  RETURNING id INTO v_cell_id;
+  RETURN v_cell_id;
+END;
+$function$;
+REVOKE ALL ON FUNCTION app_private.admin_create_city_cell(bigint, text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION app_private.admin_create_city_cell(bigint, text, text) TO authenticated;
