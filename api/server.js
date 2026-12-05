@@ -92,6 +92,12 @@ function fail(res, error, fallback = 'Não foi possível concluir a operação.'
 
 app.get('/api/me', auth(), (req, res) => res.json(req.user));
 
+app.get('/api/delivery-fee', async (_req, res) => {
+  const { data, error } = await supabaseAnon.rpc('get_delivery_fee');
+  if (error) return fail(res, error, 'Não foi possível consultar a taxa de entrega.');
+  return res.json({ deliveryFee: Number(data || 0) });
+});
+
 app.get('/api/admin/delivery-fee', auth(['admin']), async (req, res) => {
   const { data, error } = await req.supabase.rpc('admin_get_delivery_fee');
   if (error) return fail(res, error, 'Não foi possível consultar a taxa de entrega.');
