@@ -314,37 +314,44 @@ app.get('/api/admin/dispatch-orders', auth(['admin']), async (req, res) => {
 
 // Robô Entregador: recomendações explicáveis; a atribuição continua sendo uma decisão humana.
 app.get('/api/admin/dispatch-recommendations', auth(['admin']), async (req, res) => {
-  const [{ data: orders, error: ordersError }, { data: couriers, error: couriersError }, { data: assigned, error: assignedError }] = await Promise.all([
+  const [{ data: orders, error: ordersError }, { data: couriers, error: couriersError }] = await Promise.all([
     req.supabase.from('orders')
       .select('id,shop_id,total,delivery_address,status,created_at')
       .eq('status', 'ready_for_pickup')
       .is('courier_id', null)
       .order('created_at')
       .limit(100),
-    req.supabase.rpc('admin_list_couriers'),
-    req.supabase.from('orders')
-      .select('courier_id,status')
-      .not('courier_id', 'is', null)
-      .limit(500)
+    req.supabase.rpc('admin_list_couriers')
   ]);
   if (ordersError) return fail(res, ordersError, 'Não foi possível carregar pedidos para recomendação.');
-  if (couriersError) return fail(res, couriersError, 'Não foi possível carregar entregadores.');
-  if (assignedError) return fail(res, assignedError, 'Não foi possível calcular a carga dos entregadores.');
+  if (couriers.error) return fail(res, couriers.error, 'Não foi possível carregar entregadores.');
 
-  const activeStatuses = new Set(['assigned', 'out_for_delivery', 'picked_up']);
-  const loadByCourier = new Map();
-  for (const item of assigned || []) {
-    if (activeStatuses.has(item.status)) {
-      loadByCourier.set(item.courier_id, (loadByCourier.get(item.courier_id) || 0) + 1);
-    }
+  // Conta todas as entregas em andamento em páginas para não truncar a carga no limite padrão da API.
+  const assigned = [];
+  const pageSize = 1000;
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await req.supabase.from('orders')
+      .select('courier_id')
+      .eq('status', 'out_for_delivery')
+      .not('courier_id', 'is', null)
+      .range(from, from + pageSize - 1);
+    if (error) return fail(res, error, 'Não foi possível calcular a carga dos entregadores.');
+    assigned.push(...(data || []));
+    if (!data || data.length < pageSize) break;
   }
-  const available = (couriers || []).filter(courier => courier.availability === 'available');
+
+  const loadByCourier = new Map();
+  for (const item of assigned) {
+    loadByCourier.set(item.courier_id, (loadByCourier.get(item.courier_id) || 0) + 1);
+  }
+  // admin_list_couriers retorna courier_id (não id); manter esse identificador evita candidatos sem ID.
+  const available = (couriers.data || []).filter(courier => courier.availability === 'available');
   const recommendations = (orders || []).map(order => {
     const ranked = available.map(courier => {
-      const activeDeliveries = loadByCourier.get(courier.id) || 0;
+      const activeDeliveries = loadByCourier.get(courier.courier_id) || 0;
       const score = Math.max(0, 100 - activeDeliveries * 25);
       return {
-        courierId: courier.id,
+        courierId: courier.courier_id,
         name: courier.full_name,
         vehicleType: courier.vehicle_type,
         availability: courier.availability,
