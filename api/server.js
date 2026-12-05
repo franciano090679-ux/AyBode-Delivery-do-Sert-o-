@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import { createClient } from '@supabase/supabase-js';
+import { registerSalesRobot } from './sales-robot.js';
 
 const app = express();
 const port = process.env.PORT || 10000;
@@ -19,7 +20,10 @@ const allowedOrigins = process.env.APP_ORIGIN
 
 app.use(helmet());
 app.use(cors({ origin: allowedOrigins }));
-app.use(express.json({ limit: '32kb' }));
+app.use(express.json({ limit: '32kb', verify: (req, _res, buffer) => { req.rawBody = Buffer.from(buffer); } }));
+
+// Robô Vendedor: endpoints isolados; gravação exige SUPABASE_SERVICE_ROLE_KEY no servidor.
+registerSalesRobot(app);
 
 const clean = value => String(value ?? '').trim();
 const numericId = value => Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Number(value) : null;
