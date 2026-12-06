@@ -15,6 +15,12 @@ const supabaseAnon = supabaseUrl && supabaseKey
       auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false }
     })
   : null;
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const supabaseAdmin = supabaseUrl && supabaseServiceKey
+  ? createClient(supabaseUrl, supabaseServiceKey, {
+      auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false }
+    })
+  : null;
 
 const allowedOrigins = process.env.APP_ORIGIN
   ? process.env.APP_ORIGIN.split(',').map(value => value.trim()).filter(Boolean)
@@ -405,6 +411,87 @@ app.patch('/api/admin/users/:id/status', auth(['admin']), async (req, res) => {
 
 
 /* Células municipais: acesso isolado por cidade e recursos sob autorização central. */
+
+/* Convite de responsável de Célula: a chave administrativa existe somente no servidor. */
+app.post('/api/admin/cell-invitations', auth(['admin']), async (req, res) => {
+  if (!supabaseAdmin) {
+    return res.status(503).json({
+      error: 'Convites ainda não foram ativados: falta configurar SUPABASE_SERVICE_ROLE_KEY como segredo privado no serviço da API.'
+    });
+  }
+
+  const email = clean(req.body?.email).toLowerCase();
+  const fullName = clean(req.body?.fullName);
+  const phone = clean(req.body?.phone);
+  const city = clean(req.body?.city);
+  const state = (clean(req.body?.state) || 'PI').toUpperCase();
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+      fullName.length < 3 || fullName.length > 120 ||
+      phone.length < 8 || phone.length > 30 ||
+      city.length < 2 || city.length > 100 ||
+      !/^[A-Z]{2}$/.test(state)) {
+    return res.status(400).json({ error: 'Confira nome, e-mail, telefone, município e UF.' });
+  }
+
+  try {
+    const { data: existingCell, error: cellCheckError } = await supabaseAdmin
+      .from('city_cells').select('id').eq('city', city).eq('state', state).maybeSingle();
+    if (cellCheckError) return fail(res, cellCheckError, 'Não foi possível validar a cidade.');
+    if (existingCell) return res.status(409).json({ error: 'Já existe uma Célula cadastrada para este município e UF.' });
+
+    const configuredRedirect = process.env.AUTH_INVITE_REDIRECT_URL;
+    const appOrigin = (process.env.APP_ORIGIN || '').split(',').map(value => value.trim()).find(Boolean);
+    const redirectBase = configuredRedirect || (appOrigin ? new URL('/celulas/?convite=1', appOrigin).toString() : null);
+    if (!redirectBase) {
+      return res.status(503).json({ error: 'Configure AUTH_INVITE_REDIRECT_URL ou APP_ORIGIN para concluir o convite.' });
+    }
+
+    const { data: invited, error: inviteError } = await supabaseAdmin.auth.admin.inviteUserByEmail(email, {
+      redirectTo: redirectBase,
+      data: { full_name: fullName, phone }
+    });
+    if (inviteError) return fail(res, inviteError, 'Não foi possível enviar o convite.');
+
+    const authUserId = invited?.user?.id;
+    if (!authUserId) {
+      return res.status(502).json({ error: 'O convite foi solicitado, mas não foi possível confirmar a conta criada. Verifique o painel Auth antes de reenviar.' });
+    }
+
+    const { data: profile, error: profileError } = await supabaseAdmin
+      .from('users')
+      .update({ role: 'celula', full_name: fullName, phone, status: 'approved', updated_at: new Date().toISOString() })
+      .eq('auth_user_id', authUserId)
+      .select('id')
+      .maybeSingle();
+
+    if (profileError || !profile) {
+      console.error('Convite enviado, mas o perfil AyBode não foi preparado:', profileError?.message || 'perfil ausente');
+      return res.status(502).json({ error: 'O convite foi enviado, mas o perfil não foi preparado. Não reenvie: a Administração precisa conferir este e-mail no Auth.' });
+    }
+
+    const { data: cell, error: insertCellError } = await supabaseAdmin
+      .from('city_cells')
+      .insert({ user_id: profile.id, city, state, status: 'active' })
+      .select('id,city,state,status')
+      .single();
+
+    if (insertCellError) {
+      await supabaseAdmin.from('users').update({ role: 'cliente', updated_at: new Date().toISOString() }).eq('id', profile.id);
+      console.error('Convite enviado, mas a Célula não foi criada:', insertCellError.message);
+      return res.status(502).json({ error: 'O convite foi enviado, mas a Célula não foi criada. A conta foi mantida sem permissão de Célula; confira a cidade e tente corrigir pelo administrador.' });
+    }
+
+    return res.status(201).json({
+      message: 'Convite enviado. O responsável deve abrir o e-mail, definir a própria senha e confirmar o acesso.',
+      email,
+      cell
+    });
+  } catch (error) {
+    return fail(res, error, 'Não foi possível preparar o convite.');
+  }
+});
+
 app.get('/api/admin/cells', auth(['admin']), async (req, res) => {
   const { data, error } = await req.supabase.from('city_cells')
     .select('id,city,state,status,created_at,user_id,users!city_cells_user_id_fkey(id,email,full_name,status)')
