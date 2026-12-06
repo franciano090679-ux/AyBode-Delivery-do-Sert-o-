@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#74151b"><title>Aceitar convite | AyBode</title>
+<style>
+:root{--wine:#74151b;--gold:#d7aa55;--ink:#29231f;--muted:#786e66;--line:#eadfd2}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#f5f1eb;color:var(--ink);font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif;display:grid;place-items:center;padding:20px}
+.card{width:min(100%,520px);background:#fff;border:1px solid var(--line);border-radius:20px;padding:26px;box-shadow:0 12px 36px #241e1a12}
+.brand{display:flex;align-items:center;gap:13px;margin-bottom:22px}.brand img{width:58px;height:58px;object-fit:contain;background:#241e1a;border:2px solid var(--gold);border-radius:15px;padding:3px}.brand b{font-size:23px;letter-spacing:-1px}.brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:1.5px;text-transform:uppercase;font-weight:800}
+h1{font-size:24px;margin:0 0 6px}p{color:var(--muted);margin:0 0 18px}label{display:block;font-weight:650;font-size:13px;margin:12px 0}input{display:block;width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;margin-top:6px;font:inherit;background:#fff}button{border:0;border-radius:10px;padding:12px 16px;background:var(--wine);color:white;font:inherit;font-weight:700;cursor:pointer;width:100%;margin-top:12px}button:disabled{opacity:.6;cursor:wait}.secondary{background:#f4eee6;color:var(--wine);border:1px solid var(--line)}.passrow{display:flex;gap:8px}.passrow input{flex:1}.passrow button{width:auto;margin-top:6px;background:#f4eee6;color:var(--wine);border:1px solid var(--line);padding:8px 12px}.msg{margin-top:14px;padding:12px;border-radius:10px;background:#f7f2e9;color:#554735;min-height:42px;overflow-wrap:anywhere}.hidden{display:none!important}.rule{font-size:12px;margin-top:18px}
+</style>
+</head>
+<body><main class="card">
+<header class="brand"><img src="../assets/aybode-identidade.jpg" alt="Mascote oficial AyBode"><span><b><span style="color:var(--wine)">Ay</span>Bode</b><small>Central de Células</small></span></header>
+<h1>Aceitar convite municipal</h1><p>Crie seu acesso pessoal para administrar somente o município indicado no convite. O link é individual e de uso único.</p>
+<form id="signupForm">
+<label>Nome completo<input id="fullName" required minlength="3" autocomplete="name"></label>
+<label>E-mail convidado<input id="email" type="email" required autocomplete="email"></label>
+<label>Telefone (opcional)<input id="phone" type="tel" autocomplete="tel"></label>
+<label>Crie sua senha<div class="passrow"><input id="password" type="password" required minlength="8" autocomplete="new-password"><button id="togglePassword" type="button" aria-label="Mostrar senha">Ver</button></div></label>
+<button id="signupButton" type="submit">Criar conta e aceitar convite</button>
+</form>
+<button id="loginButton" class="secondary" type="button">Já confirmei meu e-mail — entrar</button>
+<div id="message" class="msg" role="status" aria-live="polite">Verificando o convite...</div>
+<p class="rule">A conta só recebe o perfil municipal após a validação do convite e do e-mail correspondente. A Administração Central mantém o controle geral da plataforma.</p>
+</main>
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.0";
+const supabase=createClient("https://iwzhskkgytnmqzbghnsc.supabase.co","sb_publishable_YiiTkQGb2OnNxrVOKnKm3A_4fsE0G_6");
+const API="https://aybode-delivery-api.onrender.com";
+const token=new URLSearchParams(location.search).get("token")||"";
+const $=id=>document.getElementById(id);
+function message(value,error=false){$("message").textContent=value;$("message").style.background=error?"#fff0ed":"#f7f2e9";$("message").style.color=error?"#8a2921":"#554735";}
+async function redeem(session,name,phone){if(!token)throw new Error("Link de convite ausente. Solicite um novo convite ao proprietário.");message("Validando e vinculando seu acesso municipal...");const r=await fetch(API+"/api/invitations/redeem",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({inviteToken:token,fullName:name||session.user.user_metadata?.full_name||session.user.email,phone:phone||session.user.user_metadata?.phone||""})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Não foi possível validar o convite.");message("Acesso ativado para "+d.city+"/"+d.state+". Abrindo sua Central de Células...");setTimeout(()=>location.href="/celulas/",900);}
+$("togglePassword").addEventListener("click",()=>{const p=$("password");p.type=p.type==="password"?"text":"password";$("togglePassword").textContent=p.type==="password"?"Ver":"Ocultar";});
+$("signupForm").addEventListener("submit",async e=>{e.preventDefault();$("signupButton").disabled=true;try{if(!token)throw new Error("Convite ausente. Solicite ao proprietário um novo link.");const email=$("email").value.trim().toLowerCase(),password=$("password").value,name=$("fullName").value.trim(),phone=$("phone").value.trim();const {data,error}=await supabase.auth.signUp({email,password,options:{data:{full_name:name,phone},emailRedirectTo:location.href}});if(error)throw error;if(data.session){await redeem(data.session,name,phone);}else{message("Conta criada. Confirme o e-mail enviado para "+email+". Depois, volte a este link e toque em “Já confirmei meu e-mail — entrar”.");}}catch(err){message(err.message,true);}finally{$("signupButton").disabled=false;}});
+$("loginButton").addEventListener("click",async()=>{try{const email=$("email").value.trim().toLowerCase(),password=$("password").value;if(!email||!password)throw new Error("Informe o e-mail convidado e a senha criada.");$("loginButton").disabled=true;message("Entrando...");const {data,error}=await supabase.auth.signInWithPassword({email,password});if(error)throw error;await redeem(data.session,$("fullName").value.trim(),$("phone").value.trim());}catch(err){message(err.message,true);}finally{$("loginButton").disabled=false;}});
+(async()=>{if(!token){message("Link de convite inválido ou incompleto. Solicite outro ao proprietário.",true);$("signupButton").disabled=true;return;}const {data:{session}}=await supabase.auth.getSession();if(session){try{await redeem(session,session.user.user_metadata?.full_name,session.user.user_metadata?.phone);}catch(e){message(e.message,true);}}else{message("Convite carregado. Informe o e-mail exato que recebeu o convite.");}})();
+</script>
+</body></html>
