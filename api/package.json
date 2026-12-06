@@ -3,14 +3,19 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "scripts": { "start": "node server.js" },
-  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js && node --check sales-robot.js && node --check dispatch-recommendations.js && node --check test/dispatch-recommendations.test.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
-    "bcryptjs": "^2.4.3",
-    "cors": "^2.8.5",
-    "express": "^4.21.2",
-    "helmet": "^8.0.0",
-    "jsonwebtoken": "^9.0.2",
-    "pg": "^8.13.1"
+    "@supabase/supabase-js": "2.120.0",
+    "cors": "2.8.6",
+    "express": "4.22.3",
+    "helmet": "8.0.0",
+    "express-rate-limit": "7.5.0"
   }
 }
