@@ -420,7 +420,7 @@ app.post('/api/admin/city-invitations', auth(['admin']), async (req, res) => {
       p_expires_at: expiresAt
     });
     if (error) return fail(res, error, 'Não foi possível criar o convite municipal.');
-    const inviteUrl = 'https://aybode-central-proprietario.onrender.com/celulas/aceitar-convite.html?token=' + encodeURIComponent(token);
+    const inviteUrl = 'https://aybode-central-celulas.onrender.com/celulas/aceitar-convite.html?token=' + encodeURIComponent(token);
     return res.status(201).json({ id: data, email, city, state, expiresAt, inviteUrl });
   } catch (error) {
     return fail(res, error, 'Não foi possível criar o convite municipal.');
