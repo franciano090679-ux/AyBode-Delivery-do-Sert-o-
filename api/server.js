@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import { createClient } from '@supabase/supabase-js';
 import { registerSalesRobot } from './sales-robot.js';
 import { buildDispatchRecommendations } from './dispatch-recommendations.js';
+import { normalizeCellInvitationInput } from './invitations.js';
 
 const app = express();
 app.set('trust proxy', 1); // Render reverse proxy: rate limiting uses the visitor IP.
@@ -420,19 +421,11 @@ app.post('/api/admin/cell-invitations', auth(['admin']), async (req, res) => {
     });
   }
 
-  const email = clean(req.body?.email).toLowerCase();
-  const fullName = clean(req.body?.fullName);
-  const phone = clean(req.body?.phone);
-  const city = clean(req.body?.city);
-  const state = (clean(req.body?.state) || 'PI').toUpperCase();
-
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
-      fullName.length < 3 || fullName.length > 120 ||
-      phone.length < 8 || phone.length > 30 ||
-      city.length < 2 || city.length > 100 ||
-      !/^[A-Z]{2}$/.test(state)) {
+  const invitation = normalizeCellInvitationInput(req.body);
+  if (!invitation) {
     return res.status(400).json({ error: 'Confira nome, e-mail, telefone, município e UF.' });
   }
+  const { email, fullName, phone, city, state } = invitation;
 
   try {
     const { data: existingCell, error: cellCheckError } = await supabaseAdmin
