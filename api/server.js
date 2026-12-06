@@ -52,15 +52,17 @@ function auth(roles = []) {
       const client = userClient(token);
       const { data: profile, error: profileError } = await client
         .from('users')
-        .select('id,email,role,full_name,status')
+        .select('id,email,role,full_name,status,auth_user_id')
         .eq('email', data.user.email.toLowerCase())
+        .eq('auth_user_id', data.user.id)
         .maybeSingle();
 
       if (profileError) {
         console.error('Falha ao consultar perfil:', profileError.message);
         return res.status(500).json({ error: 'Não foi possível carregar seu perfil.' });
       }
-      if (!profile) return res.status(403).json({ error: 'Perfil AyBode não encontrado.' });
+      if (!profile) return res.status(403).json({ error: 'Perfil AyBode não encontrado ou não vinculado à sessão autenticada.' });
+      if (profile.auth_user_id !== data.user.id) return res.status(403).json({ error: 'Vínculo de identidade inválido.' });
       if (profile.status !== 'approved') return res.status(403).json({ error: 'Cadastro pendente ou bloqueado.' });
       // AyBode: o papel de administrador é exclusivo do proprietário da plataforma.
       if (profile.role === 'admin' && profile.email.toLowerCase() !== 'angelessolucoes2026@gmail.com') {
