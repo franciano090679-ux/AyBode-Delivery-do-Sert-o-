@@ -4,6 +4,11 @@ on:
   pull_request:
     paths:
       - "api/**"
+      - "index.html"
+      - "central-comando.html"
+      - "celulas/**"
+      - "scripts/**"
+      - "supabase/migrations/**"
       - ".github/workflows/aybode-api-check.yml"
   push:
     branches:
@@ -20,6 +25,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22.23.4"
+      - name: Validate inline JavaScript in platform pages
+        run: node scripts/check-inline-js.mjs
       - name: Install locked production and development dependencies
         working-directory: api
         run: npm ci --ignore-scripts
