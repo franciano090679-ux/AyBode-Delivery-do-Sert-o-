@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import { createHash, randomBytes } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { registerSalesRobot } from './sales-robot.js';
 import { buildDispatchRecommendations } from './dispatch-recommendations.js';
@@ -396,6 +397,60 @@ app.get('/api/admin/registrations', auth(['admin']), async (req, res) => {
     .order('created_at', { ascending: false });
   if (error) return fail(res, error, 'Não foi possível carregar os cadastros.');
   return res.json(data || []);
+});
+
+
+/* Convites municipais: token aleatório de uso único; apenas o hash fica no banco. */
+app.post('/api/admin/city-invitations', auth(['admin']), async (req, res) => {
+  const email = clean(req.body?.email).toLowerCase();
+  const city = clean(req.body?.city);
+  const state = (clean(req.body?.state) || 'PI').toUpperCase();
+  if (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email) || city.length < 2 || state.length !== 2) {
+    return res.status(400).json({ error: 'Informe e-mail válido, município e UF.' });
+  }
+  try {
+    const token = randomBytes(32).toString('base64url');
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString();
+    const { data, error } = await req.supabase.rpc('create_city_invitation', {
+      p_email: email,
+      p_city: city,
+      p_state: state,
+      p_token_hash: tokenHash,
+      p_expires_at: expiresAt
+    });
+    if (error) return fail(res, error, 'Não foi possível criar o convite municipal.');
+    const inviteUrl = 'https://aybode-central-proprietario.onrender.com/celulas/aceitar-convite.html?token=' + encodeURIComponent(token);
+    return res.status(201).json({ id: data, email, city, state, expiresAt, inviteUrl });
+  } catch (error) {
+    return fail(res, error, 'Não foi possível criar o convite municipal.');
+  }
+});
+
+/* Aceitação: exige sessão Supabase válida e e-mail exatamente igual ao destinatário. */
+app.post('/api/invitations/redeem', async (req, res) => {
+  try {
+    if (!supabaseAnon) return res.status(503).json({ error: 'Autenticação ainda não configurada.' });
+    const token = clean(req.headers.authorization || '').replace(/^Bearer\\s+/i, '');
+    if (!token) return res.status(401).json({ error: 'Entre com o e-mail convidado para aceitar.' });
+    const { data: authData, error: authError } = await supabaseAnon.auth.getUser(token);
+    if (authError || !authData?.user?.email) return res.status(401).json({ error: 'Sessão inválida ou expirada.' });
+    const inviteToken = clean(req.body?.inviteToken);
+    const fullName = clean(req.body?.fullName);
+    const phone = clean(req.body?.phone);
+    if (inviteToken.length < 30 || fullName.length < 3) return res.status(400).json({ error: 'Convite ou nome inválido.' });
+    const tokenHash = createHash('sha256').update(inviteToken).digest('hex');
+    const client = userClient(token);
+    const { data, error } = await client.rpc('redeem_city_invitation', {
+      p_token_hash: tokenHash,
+      p_full_name: fullName,
+      p_phone: phone
+    });
+    if (error) return fail(res, error, 'Não foi possível aceitar o convite.');
+    return res.json(data);
+  } catch (error) {
+    return fail(res, error, 'Não foi possível aceitar o convite.');
+  }
 });
 
 app.patch('/api/admin/users/:id/status', auth(['admin']), async (req, res) => {
