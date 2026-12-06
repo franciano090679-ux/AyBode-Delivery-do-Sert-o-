@@ -1,366 +1,539 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
-import pg from 'pg';
-import fs from 'node:fs/promises';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { createClient } from '@supabase/supabase-js';
+import { registerSalesRobot } from './sales-robot.js';
+import { buildDispatchRecommendations } from './dispatch-recommendations.js';
 
 const app = express();
-const { Pool } = pg;
+app.set('trust proxy', 1); // Render reverse proxy: rate limiting uses the visitor IP.
 const port = process.env.PORT || 10000;
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: /supabase\.co|pooler\.supabase\.com|render\.com/.test(process.env.DATABASE_URL || '') ? { rejectUnauthorized: false } : undefined
-});
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const supabaseUrl = process.env.SUPABASE_URL;
+const supabaseKey = process.env.SUPABASE_ANON_KEY;
+const supabaseAnon = supabaseUrl && supabaseKey
+  ? createClient(supabaseUrl, supabaseKey, {
+      auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false }
+    })
+  : null;
+
+const allowedOrigins = process.env.APP_ORIGIN
+  ? process.env.APP_ORIGIN.split(',').map(value => value.trim()).filter(Boolean)
+  : true;
+
 app.use(helmet());
-app.use(cors({ origin: process.env.APP_ORIGIN ? process.env.APP_ORIGIN.split(',') : true }));
-app.use(express.json({ limit: '32kb' }));
+app.use(cors({ origin: allowedOrigins }));
+app.use(express.json({ limit: '32kb', verify: (req, _res, buffer) => { req.rawBody = Buffer.from(buffer); } }));
+app.get('/healthz', (_req, res) => res.json({ ok: true, service: 'aybode-api' }));
 
-const clean = v => String(v ?? '').trim();
-const money = n => Math.round(Number(n) * 100) / 100;
+// Robô Vendedor: endpoints isolados; gravação exige SUPABASE_SERVICE_ROLE_KEY no servidor.
+registerSalesRobot(app);
 
-async function initDb() {
-  if (!process.env.DATABASE_URL) {
-    console.warn('DATABASE_URL ainda não configurada; API aguardando conexão.');
-    return;
-  }
-  const sql = await fs.readFile(path.join(__dirname, 'schema.sql'), 'utf8');
-  await pool.query(sql);
+const clean = value => String(value ?? '').trim();
+const numericId = value => Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Number(value) : null;
+
+function userClient(token) {
+  return createClient(supabaseUrl, supabaseKey, {
+    global: { headers: { Authorization: 'Bearer ' + token } },
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false }
+  });
 }
-function tokenFor(user) {
-  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) throw new Error('JWT_SECRET ausente ou muito curto.');
-  return jwt.sign({ sub: String(user.id), role: user.role }, process.env.JWT_SECRET, { expiresIn: '12h' });
-}
+
 function auth(roles = []) {
   return async (req, res, next) => {
     try {
-      if (!process.env.JWT_SECRET) return res.status(503).json({ error: 'Autenticação ainda não configurada.' });
+      if (!supabaseAnon) return res.status(503).json({ error: 'Autenticação ainda não configurada.' });
       const raw = req.headers.authorization || '';
-      const decoded = jwt.verify(raw.replace(/^Bearer\s+/i, ''), process.env.JWT_SECRET);
-      const result = await pool.query('SELECT id,email,role,full_name,status FROM users WHERE id=$1', [decoded.sub]);
-      if (!result.rowCount || result.rows[0].status !== 'approved') return res.status(403).json({ error: 'Conta pendente ou bloqueada.' });
-      req.user = result.rows[0];
-      if (roles.length && !roles.includes(req.user.role)) return res.status(403).json({ error: 'Acesso não permitido.' });
-      next();
-    } catch {
-      return res.status(401).json({ error: 'Autenticação necessária.' });
+      const token = raw.replace(/^Bearer\s+/i, '').trim();
+      if (!token) return res.status(401).json({ error: 'Autenticação necessária.' });
+
+      const { data, error } = await supabaseAnon.auth.getUser(token);
+      if (error || !data?.user?.email) return res.status(401).json({ error: 'Sessão inválida ou expirada.' });
+
+      const client = userClient(token);
+      const { data: profile, error: profileError } = await client
+        .from('users')
+        .select('id,email,role,full_name,status')
+        .eq('email', data.user.email.toLowerCase())
+        .maybeSingle();
+
+      if (profileError) {
+        console.error('Falha ao consultar perfil:', profileError.message);
+        return res.status(500).json({ error: 'Não foi possível carregar seu perfil.' });
+      }
+      if (!profile) return res.status(403).json({ error: 'Perfil AyBode não encontrado.' });
+      if (profile.status !== 'approved') return res.status(403).json({ error: 'Cadastro pendente ou bloqueado.' });
+      if (roles.length && !roles.includes(profile.role)) {
+        return res.status(403).json({ error: 'Acesso não permitido para este perfil.' });
+      }
+
+      req.supabase = client;
+      req.authUser = data.user;
+      req.user = profile;
+      return next();
+    } catch (error) {
+      console.error('Falha ao validar sessão:', error);
+      return res.status(500).json({ error: 'Não foi possível validar o acesso.' });
     }
   };
 }
-async function ownsShop(userId, shopId) {
-  const q = await pool.query('SELECT id FROM shops WHERE id=$1 AND user_id=$2', [shopId, userId]);
-  return q.rowCount > 0;
+
+function fail(res, error, fallback = 'Não foi possível concluir a operação.') {
+  console.error('AyBode API:', error?.message || error);
+  const message = String(error?.message || '');
+  if (/not found|indisponível|não encontrado/i.test(message)) return res.status(404).json({ error: message });
+  if (/permission|não pode|não permitido|não ativa|pendente|inválid|insuficiente|fechada/i.test(message)) {
+    return res.status(403).json({ error: message });
+  }
+  return res.status(400).json({ error: message || fallback });
 }
+
 app.get('/health', async (_req, res) => {
-  try {
-    await pool.query('SELECT 1');
-    res.json({ ok: true, service: 'AyBode API', database: 'connected' });
-  } catch {
-    res.status(503).json({ ok: false, database: 'unavailable' });
-  }
-});
-app.use('/api', (req, res, next) => {
-  if (!process.env.DATABASE_URL) return res.status(503).json({ error: 'Banco de dados ainda não conectado no Render.' });
-  next();
+  if (!supabaseAnon) return res.status(503).json({ ok: false, authentication: 'not_configured' });
+  const { error } = await supabaseAnon.from('shops').select('id').limit(1);
+  if (error) return res.status(503).json({ ok: false, database: 'unavailable', authentication: 'configured' });
+  return res.json({ ok: true, service: 'AyBode API', database: 'connected', authentication: 'supabase-auth' });
 });
 
-// Public catalogue: only approved shops are visible.
+app.use('/api', (_req, res, next) => {
+  if (!supabaseAnon) return res.status(503).json({ error: 'Conexão com Supabase ainda não configurada.' });
+  return next();
+});
+
+// Public catalog: only approved stores and available products are exposed by RLS.
 app.get('/api/shops', async (_req, res) => {
-  const q = await pool.query(`SELECT s.id,s.business_name,s.category,s.address,s.city,s.state,s.opening_hours,s.is_open
-    FROM shops s JOIN users u ON u.id=s.user_id
-    WHERE u.status='approved' AND u.role='lojista' ORDER BY s.business_name`);
-  res.json(q.rows);
+  const { data, error } = await supabaseAnon
+    .from('shops')
+    .select('id,business_name,category,address,city,state,opening_hours,is_open')
+    .eq('is_open', true)
+    .order('business_name');
+  if (error) return fail(res, error, 'Não foi possível carregar as lojas.');
+  return res.json(data || []);
 });
+
 app.get('/api/shops/:id/products', async (req, res) => {
-  const q = await pool.query(`SELECT p.id,p.shop_id,p.name,p.description,p.price,p.image_url,p.is_available
-    FROM products p JOIN shops s ON s.id=p.shop_id JOIN users u ON u.id=s.user_id
-    WHERE p.shop_id=$1 AND p.is_available=true AND u.status='approved' ORDER BY p.name`, [req.params.id]);
-  res.json(q.rows);
+  const shopId = numericId(req.params.id);
+  if (!shopId) return res.status(400).json({ error: 'Loja inválida.' });
+  const { data, error } = await supabaseAnon
+    .from('products')
+    .select('id,shop_id,name,description,price,image_url,is_available,stock_quantity')
+    .eq('shop_id', shopId)
+    .eq('is_available', true)
+    .order('name');
+  if (error) return fail(res, error, 'Não foi possível carregar os produtos.');
+  return res.json(data || []);
 });
 
-// Shop and courier applications are held for administrator approval.
-app.post('/api/register/shop', async (req, res) => {
-  const { email, password, fullName, phone, businessName, category, address, documentNumber, openingHours } = req.body || {};
-  if (![email,password,fullName,phone,businessName,category,address].every(v => clean(v)) || String(password).length < 10) {
-    return res.status(400).json({ error: 'Preencha os campos obrigatórios. A senha deve ter pelo menos 10 caracteres.' });
-  }
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const hash = await bcrypt.hash(password, 12);
-    const u = await client.query('INSERT INTO users(email,password_hash,role,full_name,phone) VALUES(lower($1),$2,$3,$4,$5) RETURNING id,email,role,status',
-      [email,hash,'lojista',clean(fullName),clean(phone)]);
-    const s = await client.query('INSERT INTO shops(user_id,business_name,category,document_number,address,opening_hours) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',
-      [u.rows[0].id,clean(businessName),clean(category),clean(documentNumber)||null,clean(address),clean(openingHours)||null]);
-    await client.query('COMMIT');
-    res.status(201).json({ message: 'Cadastro recebido. Aguarde aprovação do administrador.', user: u.rows[0], shopId: s.rows[0].id });
-  } catch (e) {
-    await client.query('ROLLBACK');
-    res.status(e.code === '23505' ? 409 : 500).json({ error: e.code === '23505' ? 'Este e-mail já está cadastrado.' : 'Não foi possível concluir o cadastro.' });
-  } finally { client.release(); }
+// Customer signup is performed directly through Supabase Auth on the website.
+app.post('/api/register/customer', (_req, res) => {
+  return res.status(410).json({ error: 'O cadastro de cliente agora é feito pela autenticação segura do AyBode.' });
 });
-app.post('/api/register/courier', async (req, res) => {
-  const { email,password,fullName,phone,vehicleType,address,documentNumber } = req.body || {};
-  if (![email,password,fullName,phone,vehicleType,address].every(v => clean(v)) || String(password).length < 10) {
-    return res.status(400).json({ error: 'Preencha os campos obrigatórios. A senha deve ter pelo menos 10 caracteres.' });
-  }
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const hash = await bcrypt.hash(password, 12);
-    const u = await client.query('INSERT INTO users(email,password_hash,role,full_name,phone) VALUES(lower($1),$2,$3,$4,$5) RETURNING id,email,role,status',
-      [email,hash,'entregador',clean(fullName),clean(phone)]);
-    const c = await client.query('INSERT INTO couriers(user_id,vehicle_type,document_number,address) VALUES($1,$2,$3,$4) RETURNING id',
-      [u.rows[0].id,clean(vehicleType),clean(documentNumber)||null,clean(address)]);
-    await client.query('COMMIT');
-    res.status(201).json({ message: 'Cadastro recebido. Aguarde aprovação do administrador.', user: u.rows[0], courierId: c.rows[0].id });
-  } catch (e) {
-    await client.query('ROLLBACK');
-    res.status(e.code === '23505' ? 409 : 500).json({ error: e.code === '23505' ? 'Este e-mail já está cadastrado.' : 'Não foi possível concluir o cadastro.' });
-  } finally { client.release(); }
+app.post('/api/login', (_req, res) => {
+  return res.status(410).json({ error: 'Use o formulário Entrar do AyBode para autenticar com Supabase.' });
 });
-app.post('/api/register/customer', async (req, res) => {
-  const { email,password,fullName,phone,address } = req.body || {};
-  if (![email,password,fullName,phone].every(v => clean(v)) || String(password).length < 10) {
-    return res.status(400).json({ error: 'Informe nome, e-mail, telefone e senha com pelo menos 10 caracteres.' });
-  }
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const hash = await bcrypt.hash(password, 12);
-    const u = await client.query(`INSERT INTO users(email,password_hash,role,full_name,phone,status)
-      VALUES(lower($1),$2,'cliente',$3,$4,'approved') RETURNING id,email,role,status`,
-      [email,hash,clean(fullName),clean(phone)]);
-    await client.query('INSERT INTO customers(user_id,default_address) VALUES($1,$2)', [u.rows[0].id,clean(address)||null]);
-    await client.query('COMMIT');
-    res.status(201).json({ message: 'Conta de cliente criada. Você já pode entrar.', user: u.rows[0] });
-  } catch (e) {
-    await client.query('ROLLBACK');
-    res.status(e.code === '23505' ? 409 : 500).json({ error: e.code === '23505' ? 'Este e-mail já está cadastrado.' : 'Não foi possível criar a conta.' });
-  } finally { client.release(); }
+app.post('/api/admin/first-access', (_req, res) => {
+  return res.status(410).json({ error: 'O primeiro acesso do administrador usa o e-mail verificado no Supabase Auth.' });
 });
 
-app.post('/api/admin/first-access', async (req, res) => {
-  const { setupToken,password,fullName } = req.body || {};
-  if (!process.env.ADMIN_SETUP_TOKEN || setupToken !== process.env.ADMIN_SETUP_TOKEN) return res.status(403).json({ error: 'Token de configuração inválido.' });
-  if (!process.env.ADMIN_EMAIL || !password || String(password).length < 12) return res.status(400).json({ error: 'Configure o e-mail administrador e use senha com pelo menos 12 caracteres.' });
-  try {
-    const hash = await bcrypt.hash(password, 12);
-    const q = await pool.query(`INSERT INTO users(email,password_hash,role,full_name,phone,status)
-      VALUES(lower($1),$2,'admin',$3,'não informado','approved')
-      ON CONFLICT(email) DO NOTHING RETURNING id,email,role,status`,
-      [process.env.ADMIN_EMAIL,hash,clean(fullName)||'Administrador AyBode']);
-    if (!q.rowCount) return res.status(409).json({ error: 'O administrador já foi inicializado.' });
-    res.status(201).json({ message: 'Administrador criado. Faça login.', user: q.rows[0] });
-  } catch { res.status(500).json({ error: 'Falha ao criar administrador.' }); }
-});
-app.post('/api/login', async (req, res) => {
-  const { email,password } = req.body || {};
-  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) return res.status(503).json({ error: 'Autenticação ainda não configurada.' });
-  const q = await pool.query('SELECT id,email,password_hash,role,full_name,status FROM users WHERE email=lower($1)', [clean(email)]);
-  if (!q.rowCount || !(await bcrypt.compare(String(password||''), q.rows[0].password_hash))) return res.status(401).json({ error: 'E-mail ou senha inválidos.' });
-  const u = q.rows[0];
-  if (u.status !== 'approved') return res.status(403).json({ error: 'Cadastro aguardando aprovação ou bloqueado.' });
-  res.json({ token: tokenFor(u), user: { id:u.id,email:u.email,role:u.role,fullName:u.full_name } });
+app.post('/api/register/shop', auth(['cliente']), async (req, res) => {
+  const { businessName, category, address, documentNumber, openingHours } = req.body || {};
+  if (![businessName, category, address].every(value => clean(value))) {
+    return res.status(400).json({ error: 'Informe nome do negócio, categoria e endereço.' });
+  }
+  const { data, error } = await req.supabase.rpc('apply_for_shop', {
+    p_business_name: clean(businessName),
+    p_category: clean(category),
+    p_address: clean(address),
+    p_document_number: clean(documentNumber) || null,
+    p_opening_hours: clean(openingHours) || null
+  });
+  if (error) return fail(res, error, 'Não foi possível registrar a loja.');
+  return res.status(201).json({
+    message: 'Solicitação de loja recebida. O acesso será liberado após análise do administrador.',
+    shopId: data
+  });
 });
 
-// Store owners manage only their own catalogue.
+app.post('/api/register/courier', auth(['cliente']), async (req, res) => {
+  const { vehicleType, address, documentNumber } = req.body || {};
+  if (![vehicleType, address].every(value => clean(value))) {
+    return res.status(400).json({ error: 'Informe o tipo de veículo e o endereço.' });
+  }
+  const { data, error } = await req.supabase.rpc('apply_for_courier', {
+    p_vehicle_type: clean(vehicleType),
+    p_address: clean(address),
+    p_document_number: clean(documentNumber) || null
+  });
+  if (error) return fail(res, error, 'Não foi possível registrar o entregador.');
+  return res.status(201).json({
+    message: 'Solicitação de entregador recebida. O acesso será liberado após análise do administrador.',
+    courierId: data
+  });
+});
+
+app.get('/api/my/shop', auth(['lojista']), async (req, res) => {
+  const { data, error } = await req.supabase.rpc('get_my_shop');
+  if (error) return fail(res, error, 'Não foi possível carregar sua loja.');
+  return res.json(data);
+});
+
+app.patch('/api/my/shop', auth(['lojista']), async (req, res) => {
+  const { data, error } = await req.supabase.rpc('set_my_shop_status', {
+    p_is_open: req.body?.isOpen === true,
+    p_opening_hours: clean(req.body?.openingHours) || null
+  });
+  if (error) return fail(res, error, 'Não foi possível atualizar sua loja.');
+  return res.json(data);
+});
+
+app.get('/api/my/shop/products', auth(['lojista']), async (req, res) => {
+  const { data: shop, error: shopError } = await req.supabase.rpc('get_my_shop');
+  if (shopError) return fail(res, shopError, 'Não foi possível localizar sua loja.');
+  const { data, error } = await req.supabase.from('products')
+    .select('id,shop_id,name,description,price,image_url,is_available,stock_quantity')
+    .eq('shop_id', shop.id)
+    .order('name');
+  if (error) return fail(res, error, 'Não foi possível carregar seus produtos.');
+  return res.json(data || []);
+});
+
+// Store owners can manage only products belonging to their own approved shop.
 app.post('/api/shops/:id/products', auth(['lojista']), async (req, res) => {
-  if (!await ownsShop(req.user.id, req.params.id)) return res.status(403).json({ error: 'Loja não pertence a esta conta.' });
-  const { name,description,price,imageUrl,stockQuantity } = req.body || {};
-  if (!clean(name) || !Number.isFinite(Number(price)) || Number(price) < 0) return res.status(400).json({ error: 'Informe nome e preço válido.' });
-  const q = await pool.query(`INSERT INTO products(shop_id,name,description,price,image_url,stock_quantity)
-    VALUES($1,$2,$3,$4,$5,$6) RETURNING *`,
-    [req.params.id,clean(name),clean(description)||null,money(price),clean(imageUrl)||null,stockQuantity===''||stockQuantity==null?null:Number(stockQuantity)]);
-  res.status(201).json(q.rows[0]);
-});
-app.patch('/api/products/:id', auth(['lojista']), async (req, res) => {
-  const own = await pool.query('SELECT p.id FROM products p JOIN shops s ON s.id=p.shop_id WHERE p.id=$1 AND s.user_id=$2', [req.params.id,req.user.id]);
-  if (!own.rowCount) return res.status(404).json({ error: 'Produto não encontrado nesta loja.' });
-  const { name,description,price,imageUrl,isAvailable,stockQuantity } = req.body || {};
-  const q = await pool.query(`UPDATE products SET
-    name=COALESCE($1,name), description=COALESCE($2,description), price=COALESCE($3,price),
-    image_url=COALESCE($4,image_url), is_available=COALESCE($5,is_available),
-    stock_quantity=COALESCE($6,stock_quantity), updated_at=NOW()
-    WHERE id=$7 RETURNING *`,
-    [name==null?null:clean(name),description==null?null:clean(description),price==null?null:money(price),
-     imageUrl==null?null:clean(imageUrl),typeof isAvailable==='boolean'?isAvailable:null,
-     stockQuantity==null?null:Number(stockQuantity),req.params.id]);
-  res.json(q.rows[0]);
+  const shopId = numericId(req.params.id);
+  const { name, description, price, imageUrl, stockQuantity } = req.body || {};
+  if (!shopId || !clean(name) || !Number.isFinite(Number(price)) || Number(price) < 0) {
+    return res.status(400).json({ error: 'Informe loja, nome e preço válido.' });
+  }
+  const stock = stockQuantity === '' || stockQuantity == null ? null : Number(stockQuantity);
+  if (stock !== null && (!Number.isInteger(stock) || stock < 0)) {
+    return res.status(400).json({ error: 'Estoque inválido.' });
+  }
+  const { data, error } = await req.supabase.from('products').insert({
+    shop_id: shopId,
+    name: clean(name),
+    description: clean(description) || null,
+    price: Math.round(Number(price) * 100) / 100,
+    image_url: clean(imageUrl) || null,
+    stock_quantity: stock
+  }).select('id,shop_id,name,description,price,image_url,is_available,stock_quantity').single();
+  if (error) return fail(res, error, 'Não foi possível cadastrar o produto.');
+  return res.status(201).json(data);
 });
 
-// Create an order using current catalogue prices, never prices sent by the browser.
+app.patch('/api/products/:id', auth(['lojista','admin']), async (req, res) => {
+  const productId = numericId(req.params.id);
+  if (!productId) return res.status(400).json({ error: 'Produto inválido.' });
+  const { name, description, price, imageUrl, isAvailable, stockQuantity } = req.body || {};
+  const changes = {};
+  if (name !== undefined) changes.name = clean(name);
+  if (description !== undefined) changes.description = clean(description) || null;
+  if (price !== undefined) {
+    if (!Number.isFinite(Number(price)) || Number(price) < 0) return res.status(400).json({ error: 'Preço inválido.' });
+    changes.price = Math.round(Number(price) * 100) / 100;
+  }
+  if (imageUrl !== undefined) changes.image_url = clean(imageUrl) || null;
+  if (typeof isAvailable === 'boolean') changes.is_available = isAvailable;
+  if (stockQuantity !== undefined) {
+    const stock = stockQuantity === null || stockQuantity === '' ? null : Number(stockQuantity);
+    if (stock !== null && (!Number.isInteger(stock) || stock < 0)) return res.status(400).json({ error: 'Estoque inválido.' });
+    changes.stock_quantity = stock;
+  }
+  if (!Object.keys(changes).length) return res.status(400).json({ error: 'Nenhuma alteração informada.' });
+  changes.updated_at = new Date().toISOString();
+
+  const { data, error } = await req.supabase.from('products')
+    .update(changes)
+    .eq('id', productId)
+    .select('id,shop_id,name,description,price,image_url,is_available,stock_quantity')
+    .maybeSingle();
+  if (error) return fail(res, error, 'Não foi possível atualizar o produto.');
+  if (!data) return res.status(404).json({ error: 'Produto não encontrado nesta loja.' });
+  return res.json(data);
+});
+
 app.post('/api/orders', auth(['cliente']), async (req, res) => {
-  const { shopId,items,deliveryAddress,customerNote,paymentMethod } = req.body || {};
-  if (!shopId || !Array.isArray(items) || !items.length || !clean(deliveryAddress)) return res.status(400).json({ error: 'Informe loja, itens e endereço de entrega.' });
-  if (!['cash','pix','card_on_delivery'].includes(paymentMethod || 'cash')) return res.status(400).json({ error: 'Forma de pagamento inválida.' });
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const customer = await client.query('SELECT id FROM customers WHERE user_id=$1', [req.user.id]);
-    if (!customer.rowCount) throw new Error('Perfil de cliente não encontrado.');
-    const shop = await client.query(`SELECT s.id FROM shops s JOIN users u ON u.id=s.user_id WHERE s.id=$1 AND u.status='approved'`, [shopId]);
-    if (!shop.rowCount) throw new Error('Loja indisponível.');
-    let subtotal = 0;
-    const lines = [];
-    for (const item of items) {
-      const product = await client.query('SELECT id,name,price FROM products WHERE id=$1 AND shop_id=$2 AND is_available=true', [item.productId,shopId]);
-      const qty = Number(item.quantity);
-      if (!product.rowCount || !Number.isInteger(qty) || qty < 1 || qty > 50) throw new Error('Produto ou quantidade inválida.');
-      const price = Number(product.rows[0].price);
-      const lineTotal = money(price * qty);
-      subtotal = money(subtotal + lineTotal);
-      lines.push({ ...product.rows[0], quantity:qty, lineTotal });
-    }
-    const deliveryFee = 0;
-    const order = await client.query(`INSERT INTO orders(customer_id,shop_id,status,subtotal,delivery_fee,total,delivery_address,customer_note,payment_method)
-      VALUES($1,$2,'pending',$3,$4,$5,$6,$7,$8) RETURNING *`,
-      [customer.rows[0].id,shopId,subtotal,deliveryFee,money(subtotal+deliveryFee),clean(deliveryAddress),clean(customerNote)||null,paymentMethod||'cash']);
-    for (const line of lines) await client.query(`INSERT INTO order_items(order_id,product_id,product_name,unit_price,quantity,line_total)
-      VALUES($1,$2,$3,$4,$5,$6)`, [order.rows[0].id,line.id,line.name,line.price,line.quantity,line.lineTotal]);
-    await client.query('INSERT INTO order_events(order_id,actor_user_id,new_status,note) VALUES($1,$2,$3,$4)',
-      [order.rows[0].id,req.user.id,'pending','Pedido criado']);
-    await client.query('COMMIT');
-    res.status(201).json({ message:'Pedido recebido pela plataforma. A loja precisa confirmar.', order:order.rows[0], items:lines });
-  } catch (e) {
-    await client.query('ROLLBACK');
-    res.status(400).json({ error:e.message || 'Não foi possível criar o pedido.' });
-  } finally { client.release(); }
+  const { shopId, items, deliveryAddress, customerNote, paymentMethod } = req.body || {};
+  const id = numericId(shopId);
+  if (!id || !Array.isArray(items) || !items.length || !clean(deliveryAddress)) {
+    return res.status(400).json({ error: 'Informe loja, itens e endereço de entrega.' });
+  }
+  const method = paymentMethod || 'pix';
+  if (method !== 'pix') {
+    return res.status(400).json({ error: 'Forma de pagamento inválida.' });
+  }
+  const safeItems = items.map(item => ({
+    productId: numericId(item?.productId),
+    quantity: Number(item?.quantity)
+  }));
+  if (safeItems.some(item => !item.productId || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 50)) {
+    return res.status(400).json({ error: 'Produto ou quantidade inválida.' });
+  }
+
+  const { data, error } = await req.supabase.rpc('create_order', {
+    p_shop_id: id,
+    p_items: safeItems,
+    p_delivery_address: clean(deliveryAddress),
+    p_customer_note: clean(customerNote) || null,
+    p_payment_method: method
+  });
+  if (error) return fail(res, error, 'Não foi possível criar o pedido.');
+  return res.status(201).json({ message: 'Pedido recebido. A loja precisa confirmar.', order: data });
 });
 
 app.get('/api/orders', auth(), async (req, res) => {
-  let where = '', params = [];
-  if (req.user.role === 'cliente') {
-    where = 'o.customer_id=(SELECT id FROM customers WHERE user_id=$1)'; params=[req.user.id];
-  } else if (req.user.role === 'lojista') {
-    where = 'o.shop_id IN (SELECT id FROM shops WHERE user_id=$1)'; params=[req.user.id];
-  } else if (req.user.role === 'entregador') {
-    where = '(o.courier_id=(SELECT id FROM couriers WHERE user_id=$1) OR (o.courier_id IS NULL AND o.status=\'ready_for_pickup\'))'; params=[req.user.id];
-  } else if (req.user.role !== 'admin') return res.status(403).json({ error:'Acesso não permitido.' });
-  const q = await pool.query(`SELECT o.*,s.business_name,c.full_name AS customer_name
-    FROM orders o JOIN shops s ON s.id=o.shop_id
-    JOIN customers cu ON cu.id=o.customer_id JOIN users c ON c.id=cu.user_id
-    ${where ? 'WHERE '+where : ''} ORDER BY o.created_at DESC LIMIT 100`, params);
-  res.json(q.rows);
+  const { data, error } = await req.supabase.from('orders')
+    .select('id,customer_id,shop_id,courier_id,status,subtotal,delivery_fee,total,delivery_address,customer_note,payment_method,payment_status,created_at,updated_at')
+    .order('created_at', { ascending: false })
+    .limit(100);
+  if (error) return fail(res, error, 'Não foi possível carregar os pedidos.');
+  return res.json(data || []);
 });
 
 app.patch('/api/orders/:id/payment-status', auth(['admin','lojista']), async (req, res) => {
-  const next = clean(req.body?.paymentStatus);
-  if (!['paid','pending'].includes(next)) return res.status(400).json({ error:'Situação de recebimento inválida.' });
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const q = await client.query(`SELECT o.*,s.user_id AS shop_owner
-      FROM orders o JOIN shops s ON s.id=o.shop_id
-      WHERE o.id=$1 FOR UPDATE OF o`, [req.params.id]);
-    if (!q.rowCount) {
-      await client.query('ROLLBACK');
-      return res.status(404).json({ error:'Pedido não encontrado.' });
-    }
-    const order = q.rows[0];
-    const isShopOwner = req.user.role === 'lojista' && String(order.shop_owner) === String(req.user.id);
-    if (req.user.role === 'lojista' && !isShopOwner) {
-      await client.query('ROLLBACK');
-      return res.status(403).json({ error:'Você não pode atualizar o recebimento deste pedido.' });
-    }
-    const updated = await client.query(
-      'UPDATE orders SET payment_status=$1,updated_at=NOW() WHERE id=$2 RETURNING *',
-      [next, req.params.id]
-    );
-    await client.query(
-      'INSERT INTO audit_log(actor_user_id,action,entity,entity_id) VALUES($1,$2,$3,$4)',
-      [req.user.id, 'payment_status:' + next, 'order', req.params.id]
-    );
-    await client.query('COMMIT');
-    res.json(updated.rows[0]);
-  } catch {
-    await client.query('ROLLBACK');
-    res.status(500).json({ error:'Falha ao atualizar o recebimento.' });
-  } finally {
-    client.release();
+  const orderId = numericId(req.params.id);
+  if (!orderId) return res.status(400).json({ error: 'Pedido inválido.' });
+  const paymentStatus = clean(req.body?.paymentStatus);
+  if (!['paid','pending'].includes(paymentStatus)) {
+    return res.status(400).json({ error: 'Situação de recebimento inválida.' });
   }
+  const { data, error } = await req.supabase.rpc('set_order_payment_status', {
+    p_order_id: orderId,
+    p_payment_status: paymentStatus
+  });
+  if (error) return fail(res, error, 'Não foi possível atualizar o recebimento.');
+  return res.json(data);
+});
+
+app.get('/api/admin/dispatch-orders', auth(['admin']), async (req, res) => {
+  const { data, error } = await req.supabase.from('orders')
+    .select('id,total,delivery_address,status,created_at')
+    .eq('status', 'ready_for_pickup')
+    .is('courier_id', null)
+    .order('created_at');
+  if (error) return fail(res, error, 'Não foi possível carregar pedidos para distribuição.');
+  return res.json(data || []);
+});
+
+// Robô Entregador: recomendações explicáveis; a atribuição continua sendo uma decisão humana.
+app.get('/api/admin/dispatch-recommendations', auth(['admin']), async (req, res) => {
+  const [{ data: orders, error: ordersError }, { data: couriers, error: couriersError }] = await Promise.all([
+    req.supabase.from('orders')
+      .select('id,shop_id,total,delivery_address,status,created_at')
+      .eq('status', 'ready_for_pickup')
+      .is('courier_id', null)
+      .order('created_at')
+      .limit(100),
+    req.supabase.rpc('admin_list_couriers')
+  ]);
+  if (ordersError) return fail(res, ordersError, 'Não foi possível carregar pedidos para recomendação.');
+  if (couriersError) return fail(res, couriersError, 'Não foi possível carregar entregadores.');
+
+  // Conta todas as entregas em andamento em páginas para não truncar a carga no limite padrão da API.
+  const assigned = [];
+  const pageSize = 1000;
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await req.supabase.from('orders')
+      .select('courier_id')
+      .eq('status', 'out_for_delivery')
+      .not('courier_id', 'is', null)
+      .order('id', { ascending: true })
+      .range(from, from + pageSize - 1);
+    if (error) return fail(res, error, 'Não foi possível calcular a carga dos entregadores.');
+    assigned.push(...(data || []));
+    if (!data || data.length < pageSize) break;
+  }
+
+  return res.json(buildDispatchRecommendations({ orders: orders || [], couriers: couriers || [], assigned }));
+});
+
+app.get('/api/admin/couriers', auth(['admin']), async (req, res) => {
+  const { data, error } = await req.supabase.rpc('admin_list_couriers');
+  if (error) return fail(res, error, 'Não foi possível carregar entregadores aprovados.');
+  return res.json(data || []);
+});
+
+app.patch('/api/admin/orders/:id/assign-courier', auth(['admin']), async (req, res) => {
+  const orderId = numericId(req.params.id);
+  const courierId = numericId(req.body?.courierId);
+  if (!orderId || !courierId) return res.status(400).json({ error: 'Pedido e entregador são obrigatórios.' });
+  const { data, error } = await req.supabase.rpc('admin_assign_delivery', {
+    p_order_id: orderId,
+    p_courier_id: courierId
+  });
+  if (error) return fail(res, error, 'Não foi possível atribuir a entrega.');
+  return res.json(data);
 });
 
 app.patch('/api/orders/:id/status', auth(['admin','lojista','entregador']), async (req, res) => {
-  const next = clean(req.body?.status);
-  const allowed = ['confirmed','preparing','ready_for_pickup','out_for_delivery','delivered','cancelled'];
-  if (!allowed.includes(next)) return res.status(400).json({ error:'Status inválido.' });
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const q = await client.query(`SELECT o.*,s.user_id AS shop_owner,c.user_id AS courier_owner
-      FROM orders o JOIN shops s ON s.id=o.shop_id LEFT JOIN couriers c ON c.id=o.courier_id
-      WHERE o.id=$1 FOR UPDATE OF o`, [req.params.id]);
-    if (!q.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error:'Pedido não encontrado.' }); }
-    const o = q.rows[0];
-    const isShopOwner = req.user.role==='lojista' && String(o.shop_owner)===String(req.user.id);
-    const isCourier = req.user.role==='entregador' && String(o.courier_owner)===String(req.user.id);
-    if (req.user.role==='lojista' && !isShopOwner || req.user.role==='entregador' && !isCourier) {
-      await client.query('ROLLBACK'); return res.status(403).json({ error:'Você não pode alterar este pedido.' });
-    }
-    const shopStatuses = ['confirmed','preparing','ready_for_pickup','cancelled'];
-    const courierStatuses = ['out_for_delivery','delivered'];
-    if (isShopOwner && !shopStatuses.includes(next) || isCourier && !courierStatuses.includes(next)) {
-      await client.query('ROLLBACK'); return res.status(403).json({ error:'Etapa não permitida para este perfil.' });
-    }
-    const updated = await client.query('UPDATE orders SET status=$1,updated_at=NOW() WHERE id=$2 RETURNING *', [next,req.params.id]);
-    await client.query('INSERT INTO order_events(order_id,actor_user_id,old_status,new_status,note) VALUES($1,$2,$3,$4,$5)',
-      [req.params.id,req.user.id,o.status,next,clean(req.body?.note)||null]);
-    await client.query('INSERT INTO audit_log(actor_user_id,action,entity,entity_id) VALUES($1,$2,$3,$4)',
-      [req.user.id,'order_status:'+next,'order',req.params.id]);
-    await client.query('COMMIT');
-    res.json(updated.rows[0]);
-  } catch {
-    await client.query('ROLLBACK'); res.status(500).json({ error:'Falha ao atualizar pedido.' });
-  } finally { client.release(); }
-});
-app.post('/api/courier/orders/:id/accept', auth(['entregador']), async (req, res) => {
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const courier = await client.query('SELECT id FROM couriers WHERE user_id=$1 AND availability<>\'offline\'', [req.user.id]);
-    if (!courier.rowCount) { await client.query('ROLLBACK'); return res.status(403).json({ error:'Ative sua disponibilidade antes de aceitar entregas.' }); }
-    const q = await client.query(`UPDATE orders SET courier_id=$1,status='out_for_delivery',updated_at=NOW()
-      WHERE id=$2 AND courier_id IS NULL AND status='ready_for_pickup' RETURNING *`, [courier.rows[0].id,req.params.id]);
-    if (!q.rowCount) { await client.query('ROLLBACK'); return res.status(409).json({ error:'Pedido já foi aceito ou não está pronto para retirada.' }); }
-    await client.query('UPDATE couriers SET availability=\'busy\' WHERE id=$1', [courier.rows[0].id]);
-    await client.query('INSERT INTO order_events(order_id,actor_user_id,old_status,new_status,note) VALUES($1,$2,$3,$4,$5)',
-      [req.params.id,req.user.id,'ready_for_pickup','out_for_delivery','Entrega aceita pelo entregador']);
-    await client.query('COMMIT');
-    res.json(q.rows[0]);
-  } catch {
-    await client.query('ROLLBACK'); res.status(500).json({ error:'Falha ao aceitar entrega.' });
-  } finally { client.release(); }
-});
-app.patch('/api/courier/availability', auth(['entregador']), async (req,res) => {
-  const availability=clean(req.body?.availability);
-  if (!['offline','available'].includes(availability)) return res.status(400).json({error:'Disponibilidade inválida.'});
-  const q=await pool.query('UPDATE couriers SET availability=$1 WHERE user_id=$2 AND availability<>\'busy\' RETURNING id,availability',[availability,req.user.id]);
-  if (!q.rowCount) return res.status(409).json({error:'Entregador não encontrado ou com entrega em andamento.'});
-  res.json(q.rows[0]);
+  const orderId = numericId(req.params.id);
+  if (!orderId) return res.status(400).json({ error: 'Pedido inválido.' });
+  const { data, error } = await req.supabase.rpc('set_order_status', {
+    p_order_id: orderId,
+    p_status: clean(req.body?.status),
+    p_note: clean(req.body?.note) || null
+  });
+  if (error) return fail(res, error, 'Não foi possível atualizar o pedido.');
+  return res.json(data);
 });
 
-app.get('/api/admin/registrations', auth(['admin']), async (_req,res) => {
-  const q=await pool.query(`SELECT u.id,u.email,u.role,u.full_name,u.phone,u.status,u.created_at,
-    s.business_name,s.category,s.address,c.vehicle_type,c.address AS courier_address
-    FROM users u LEFT JOIN shops s ON s.user_id=u.id LEFT JOIN couriers c ON c.user_id=u.id
-    WHERE u.role IN ('lojista','entregador','cliente') ORDER BY u.created_at DESC`);
-  res.json(q.rows);
+app.patch('/api/courier/availability', auth(['entregador']), async (req, res) => {
+  const { data, error } = await req.supabase.rpc('set_courier_availability', {
+    p_availability: clean(req.body?.availability)
+  });
+  if (error) return fail(res, error, 'Não foi possível atualizar a disponibilidade.');
+  return res.json(data);
 });
-app.patch('/api/admin/users/:id/status', auth(['admin']), async (req,res) => {
-  const status=clean(req.body?.status);
-  if (!['approved','blocked','pending'].includes(status)) return res.status(400).json({error:'Status inválido.'});
-  const q=await pool.query(`UPDATE users SET status=$1,updated_at=NOW()
-    WHERE id=$2 AND role IN ('lojista','entregador','cliente') RETURNING id,email,role,status`,[status,req.params.id]);
-  if (!q.rowCount) return res.status(404).json({error:'Cadastro não encontrado.'});
-  await pool.query('INSERT INTO audit_log(actor_user_id,action,entity,entity_id) VALUES($1,$2,$3,$4)',
-    [req.user.id,'status:'+status,'user',req.params.id]);
-  res.json(q.rows[0]);
+
+app.get('/api/admin/registrations', auth(['admin']), async (req, res) => {
+  const { data, error } = await req.supabase.from('users')
+    .select('id,email,role,full_name,phone,status,created_at')
+    .in('role', ['lojista','entregador','cliente','vendedor'])
+    .order('created_at', { ascending: false });
+  if (error) return fail(res, error, 'Não foi possível carregar os cadastros.');
+  return res.json(data || []);
 });
-app.use((err,_req,res,_next)=>{ console.error(err); res.status(500).json({error:'Erro interno.'}); });
-initDb().catch(e=>console.error('Falha ao inicializar banco:',e));
-app.listen(port,'0.0.0.0',()=>console.log('AyBode API iniciada na porta '+port));
+
+app.patch('/api/admin/users/:id/status', auth(['admin']), async (req, res) => {
+  const userId = numericId(req.params.id);
+  if (!userId) return res.status(400).json({ error: 'Usuário inválido.' });
+  const { data, error } = await req.supabase.rpc('admin_set_user_status', {
+    p_user_id: userId,
+    p_status: clean(req.body?.status)
+  });
+  if (error) return fail(res, error, 'Não foi possível atualizar o cadastro.');
+  return res.json(data);
+});
+
+
+/* Células municipais: acesso isolado por cidade e recursos sob autorização central. */
+app.get('/api/admin/cells', auth(['admin']), async (req, res) => {
+  const { data, error } = await req.supabase.from('city_cells')
+    .select('id,city,state,status,created_at,user_id,users!city_cells_user_id_fkey(id,email,full_name,status)')
+    .order('city');
+  if (error) return fail(res, error, 'Não foi possível carregar as Células.');
+  return res.json(data || []);
+});
+
+app.post('/api/admin/cells', auth(['admin']), async (req, res) => {
+  const userId = numericId(req.body?.userId);
+  const city = clean(req.body?.city);
+  const state = (clean(req.body?.state) || 'PI').toUpperCase();
+  if (!userId || city.length < 2 || state.length !== 2) {
+    return res.status(400).json({ error: 'Informe o usuário aprovado, a cidade e a UF.' });
+  }
+  const { data, error } = await req.supabase.rpc('admin_create_city_cell', {
+    p_user_id: userId, p_city: city, p_state: state
+  });
+  if (error) return fail(res, error, 'Não foi possível criar a Célula.');
+  return res.status(201).json({ message: 'Célula criada. O acesso usa a conta já aprovada do responsável.', cellId: data });
+});
+
+app.get('/api/cell/profile', auth(['celula']), async (req, res) => {
+  const { data, error } = await req.supabase.from('city_cells')
+    .select('id,city,state,status,created_at')
+    .eq('user_id', req.user.id).maybeSingle();
+  if (error) return fail(res, error, 'Não foi possível carregar a Célula.');
+  if (!data) return res.status(404).json({ error: 'Nenhuma cidade foi vinculada a esta conta.' });
+  return res.json(data);
+});
+
+app.get('/api/cell/collaborators', auth(['celula']), async (req, res) => {
+  const { data, error } = await req.supabase.from('city_collaborators')
+    .select('id,full_name,role_title,salary_multiplier,status,created_at')
+    .order('created_at', { ascending: false });
+  if (error) return fail(res, error, 'Não foi possível carregar o colaborador.');
+  return res.json(data || []);
+});
+
+app.get('/api/cell/funding-requests', auth(['celula']), async (req, res) => {
+  const { data, error } = await req.supabase.from('cell_funding_requests')
+    .select('id,amount,reason,status,requested_at,reviewed_at,admin_note')
+    .order('requested_at', { ascending: false });
+  if (error) return fail(res, error, 'Não foi possível carregar as solicitações.');
+  return res.json(data || []);
+});
+
+app.post('/api/cell/funding-requests', auth(['celula']), async (req, res) => {
+  const amount = Number(req.body?.amount);
+  const reason = clean(req.body?.reason);
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 100000 || reason.length < 8) {
+    return res.status(400).json({ error: 'Informe um valor válido e explique a necessidade (mínimo 8 caracteres).' });
+  }
+  const { data: cell, error: cellError } = await req.supabase.from('city_cells')
+    .select('id').eq('user_id', req.user.id).maybeSingle();
+  if (cellError || !cell) return res.status(403).json({ error: 'Célula não encontrada ou inativa.' });
+  const { data, error } = await req.supabase.from('cell_funding_requests')
+    .insert({ cell_id: cell.id, amount: Math.round(amount * 100) / 100, reason })
+    .select('id,amount,reason,status,requested_at').single();
+  if (error) return fail(res, error, 'Não foi possível enviar a solicitação.');
+  return res.status(201).json(data);
+});
+
+app.post('/api/admin/cells/:id/collaborators', auth(['admin']), async (req, res) => {
+  const cellId = numericId(req.params.id);
+  const fullName = clean(req.body?.fullName);
+  const multiplier = Number(req.body?.salaryMultiplier ?? 1);
+  if (!cellId || fullName.length < 3 || !Number.isFinite(multiplier) || multiplier < 1 || multiplier > 2) {
+    return res.status(400).json({ error: 'Informe Célula, nome e remuneração entre 1 e 2 salários mínimos.' });
+  }
+  const { data, error } = await req.supabase.from('city_collaborators')
+    .insert({ cell_id: cellId, full_name: fullName, salary_multiplier: multiplier, status: 'pending_review' })
+    .select('id,cell_id,full_name,role_title,salary_multiplier,status,created_at').single();
+  if (error) return fail(res, error, 'Não foi possível cadastrar o colaborador.');
+  return res.status(201).json(data);
+});
+
+
+
+app.get('/api/admin/city-collaborators', auth(['admin']), async (req, res) => {
+  const { data, error } = await req.supabase.from('city_collaborators')
+    .select('id,cell_id,full_name,role_title,salary_multiplier,status,created_at,city_cells(city,state)')
+    .order('created_at', { ascending: false });
+  if (error) return fail(res, error, 'Não foi possível carregar os colaboradores das Células.');
+  return res.json(data || []);
+});
+
+app.patch('/api/admin/city-collaborators/:id/status', auth(['admin']), async (req, res) => {
+  const collaboratorId = numericId(req.params.id);
+  const status = clean(req.body?.status);
+  if (!collaboratorId || !['active','inactive','pending_review'].includes(status)) {
+    return res.status(400).json({ error: 'Colaborador ou situação inválida.' });
+  }
+  const { data, error } = await req.supabase.from('city_collaborators')
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq('id', collaboratorId)
+    .select('id,cell_id,full_name,status,salary_multiplier').maybeSingle();
+  if (error) return fail(res, error, 'Não foi possível atualizar o colaborador.');
+  if (!data) return res.status(404).json({ error: 'Colaborador não encontrado.' });
+  return res.json(data);
+});
+
+app.get('/api/admin/cell-funding-requests', auth(['admin']), async (req, res) => {
+  const { data, error } = await req.supabase.from('cell_funding_requests')
+    .select('id,cell_id,amount,reason,status,requested_at,reviewed_at,admin_note,city_cells(city,state)')
+    .order('requested_at', { ascending: false });
+  if (error) return fail(res, error, 'Não foi possível carregar as solicitações das Células.');
+  return res.json(data || []);
+});
+
+app.patch('/api/admin/cell-funding-requests/:id', auth(['admin']), async (req, res) => {
+  const requestId = numericId(req.params.id);
+  const status = clean(req.body?.status);
+  const adminNote = clean(req.body?.adminNote);
+  if (!requestId || !['approved','rejected'].includes(status)) {
+    return res.status(400).json({ error: 'Solicitação ou decisão inválida.' });
+  }
+  const { data, error } = await req.supabase.from('cell_funding_requests')
+    .update({ status, reviewed_by: req.user.id, reviewed_at: new Date().toISOString(), admin_note: adminNote || null })
+    .eq('id', requestId).eq('status', 'pending')
+    .select('id,cell_id,amount,reason,status,reviewed_at,admin_note').maybeSingle();
+  if (error) return fail(res, error, 'Não foi possível registrar a decisão.');
+  if (!data) return res.status(404).json({ error: 'Solicitação não encontrada ou já analisada.' });
+  return res.json(data);
+});
+
+app.use((err, _req, res, _next) => {
+  console.error(err);
+  return res.status(500).json({ error: 'Erro interno.' });
+});
+
+app.listen(port, '0.0.0.0', () => console.log('AyBode API iniciada na porta ' + port));
