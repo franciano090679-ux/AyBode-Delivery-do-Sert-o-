@@ -65,7 +65,8 @@ main{min-width:0}.topbar{height:76px;background:white;border-bottom:1px solid va
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.0";
 const supabase=createClient("https://iwzhskkgytnmqzbghnsc.supabase.co","sb_publishable_YiiTkQGb2OnNxrVOKnKm3A_4fsE0G_6");
 const API="https://aybode-delivery-api.onrender.com";
-let session=null;\nlet registrationRows=[];
+let session=null;
+let registrationRows=[];
 const loginView=document.getElementById("loginView"),appView=document.getElementById("appView"),msg=document.getElementById("loginMessage");
 function page(name){document.querySelectorAll(".section").forEach(x=>x.classList.toggle("active",x.id==="page-"+name));document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("active",x.dataset.page===name));const btn=document.querySelector('[data-page="'+name+'"]');document.getElementById("pageTop").textContent=btn?.textContent.trim()||"Central do Proprietário";}
 document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>page(b.dataset.page)));
@@ -113,5 +114,5 @@ async function loadRobotCommand(){
 }
 document.getElementById("robotSendTest").addEventListener("click",async()=>{const input=document.getElementById("robotTestMessage"),result=document.getElementById("robotTestResult"),button=document.getElementById("robotSendTest");const message=input.value.trim();if(!message){result.textContent="Digite uma mensagem para testar.";return;}button.disabled=true;result.textContent="O robô está respondendo…";try{const response=await fetch(API+"/api/sales/assistant",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Não foi possível testar o robô.");result.textContent=data.reply||"O robô não retornou uma resposta."; }catch(error){result.textContent=error.message;}finally{button.disabled=false;}});
 
-const {data}=await supabase.auth.getSession();if(data.session){try{await openSession(data.session);await loadRobotCommand()}catch(_e){await supabase.auth.signOut();}}
+const {data}=await supabase.auth.getSession();if(data.session){try{await openSession(data.session)}catch(_e){await supabase.auth.signOut();}}
 </script></body></html>
