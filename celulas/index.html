@@ -13,6 +13,12 @@
 <header class="top"><div class="brand"><img src="/assets/aybode-identidade.jpg" alt="Mascote oficial AyBode"><span><b><span style="color:var(--wine)">Ay</span>Bode</b><small>Central de Células</small></span></div><span class="pill">GESTÃO MUNICIPAL · SERTÃO</span></header>
 <section class="hero"><div><div class="eyebrow">Uma cidade, uma célula, um só padrão</div><h1>Central de Gestão<br><span style="color:var(--wine)">Células AyBode</span></h1><p>Uma operação organizada por cidade, com transparência, acompanhamento e autorização financeira centralizada.</p></div><div class="hero-mark"><img src="/assets/aybode-identidade.jpg" alt="Marca oficial AyBode"></div></section>
 <section id="loginBox" class="card login"><h2>Entrar na sua área</h2><p class="muted">Acesso exclusivo para Administração Central e responsáveis das Células.</p><form id="loginForm"><div class="field"><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required placeholder="seuemail@exemplo.com"></div><div class="field"><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required placeholder="Sua senha"></div><button class="btn" style="width:100%">Entrar com segurança</button><div id="loginMsg" class="msg"></div></form>
+<form id="invitePasswordForm" class="hidden" style="margin-top:14px">
+  <p class="muted">Convite confirmado. Crie sua senha pessoal para acessar a Célula.</p>
+  <div class="field"><label for="invitePassword">Nova senha (mínimo de 10 caracteres)</label><input id="invitePassword" type="password" minlength="10" autocomplete="new-password" required></div>
+  <div class="field"><label for="invitePasswordConfirm">Repita a nova senha</label><input id="invitePasswordConfirm" type="password" minlength="10" autocomplete="new-password" required></div>
+  <button class="btn" style="width:100%">Definir minha senha</button><div id="invitePasswordMsg" class="msg"></div>
+</form>
 <div class="rule"><strong>Cadastro protegido por convite.</strong><br>Por segurança, somente o proprietário do AyBode pode criar e liberar acessos de responsáveis e subadministradores. Solicite seu convite individual à Administração Central. Não existe cadastro público nesta página.</div>
 </section>
 <section id="app" class="hidden">
@@ -26,7 +32,14 @@
 </div>
 <div id="adminArea" class="hidden">
 <div class="stats"><div class="stat"><strong id="cellsCount">0</strong><small>CÉLULAS CADASTRADAS</small></div><div class="stat"><strong id="pendingCount">0</strong><small>SOLICITAÇÕES PENDENTES</small></div><div class="stat"><strong>100%</strong><small>CONTROLE CENTRAL</small></div></div>
-<div class="grid"><section class="card"><h2>Criar Célula municipal</h2><p class="muted">Escolha uma conta já aprovada. O responsável precisa ter cadastro no AyBode.</p><form id="createCellForm"><div class="field"><label>Conta aprovada</label><select id="userSelect" required><option value="">Carregando contas...</option></select></div><div class="field"><label>Município</label><input id="city" required value="Tamboril do Piauí"></div><div class="field"><label>Estado</label><input id="state" maxlength="2" required value="PI"></div><button class="btn">Criar Célula</button><div id="createCellMsg" class="msg"></div></form></section>
+<div class="grid"><section class="card"><h2>Criar Célula municipal</h2><p class="muted">Escolha uma conta já aprovada. O responsável precisa ter cadastro no AyBode.</p><form id="createCellForm">
+  <div class="field"><label for="inviteFullName">Nome completo do responsável</label><input id="inviteFullName" required minlength="3" maxlength="120" autocomplete="name"></div>
+  <div class="field"><label for="inviteEmail">E-mail do responsável</label><input id="inviteEmail" type="email" required maxlength="254" autocomplete="email"></div>
+  <div class="field"><label for="invitePhone">Telefone com DDD</label><input id="invitePhone" type="tel" required minlength="8" maxlength="30" autocomplete="tel"></div>
+  <div class="field"><label for="city">Município</label><input id="city" required minlength="2" maxlength="100" value="Tamboril do Piauí"></div>
+  <div class="field"><label for="state">Estado</label><input id="state" maxlength="2" required value="PI"></div>
+  <button class="btn">Enviar convite e criar Célula</button><div id="createCellMsg" class="msg"></div>
+</form></section>
 <section class="card"><h2>Vincular colaborador</h2><p class="muted">Registre o responsável da cidade e a faixa de remuneração proposta.</p><form id="collabForm"><div class="field"><label>Célula</label><select id="cellSelect" required><option value="">Selecione uma Célula</option></select></div><div class="field"><label>Nome do colaborador</label><input id="collabName" required minlength="3"></div><div class="field"><label>Remuneração proposta</label><select id="salary"><option value="1">1 salário mínimo vigente</option><option value="2">2 salários mínimos vigentes (autorização especial)</option></select></div><button class="btn">Registrar colaborador</button><div id="collabMsg" class="msg"></div></form><div class="rule">O registro no painel não substitui contratação, folha ou obrigações trabalhistas. A remuneração final exige validação jurídica e contábil.</div></section>
 <section class="card wide"><h2>Células em operação</h2><p class="muted">Acompanhe a cidade, o responsável e a situação de cada unidade.</p><div id="cellsList"></div></section><section class="card wide"><h2>Colaboradores das cidades</h2><p class="muted">Ative ou desative o colaborador após conferir o vínculo e a documentação.</p><div id="adminCollaborators"></div></section>
 <section class="card wide"><h2>Autorizações financeiras pendentes</h2><p class="muted">Você decide aprovar ou recusar cada solicitação.</p><div id="adminRequests"></div></section></div>
@@ -38,7 +51,7 @@ const supabase=createClient("https://iwzhskkgytnmqzbghnsc.supabase.co","sb_publi
 const API="https://aybode-delivery-api.onrender.com";let session=null;let cells=[];
 const $=id=>document.getElementById(id);
 function addPasswordVisibility(id){const input=$(id);if(!input||input.dataset.visibilityReady)return;input.dataset.visibilityReady="true";const wrap=node("div","password-wrap");input.parentNode.insertBefore(wrap,input);wrap.append(input);const toggle=node("button","password-toggle","Mostrar");toggle.type="button";toggle.setAttribute("aria-label","Mostrar senha");toggle.setAttribute("aria-pressed","false");toggle.addEventListener("click",()=>{const visible=input.type==="password";input.type=visible?"text":"password";toggle.textContent=visible?"Ocultar":"Mostrar";toggle.setAttribute("aria-label",visible?"Ocultar senha":"Mostrar senha");toggle.setAttribute("aria-pressed",String(visible));});wrap.append(toggle)}
-["password"].forEach(addPasswordVisibility);
+["password","invitePassword","invitePasswordConfirm"].forEach(addPasswordVisibility);
 
 function msg(id,text,error=false){$(id).textContent=text;$(id).className="msg"+(error?" error":"")}
 function money(v){return new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(v||0))}
@@ -50,13 +63,45 @@ $("loginForm").addEventListener("submit",async e=>{e.preventDefault();msg("login
 $("logout").addEventListener("click",async()=>{await supabase.auth.signOut();session=null;show("app",false);show("loginBox",true)});
 async function loadArea(){show("loginBox",false);show("app",true);const {data:{user}}=await supabase.auth.getUser();$("welcome").textContent="Olá, "+(user.user_metadata?.full_name||user.email);try{const me=await fetch(API+"/health");if(!me.ok)throw new Error("Serviço temporariamente indisponível.");const {data:row,error}=await supabase.from("users").select("id,role,full_name,status").eq("auth_user_id",user.id).single();if(error||!row||row.status!=="approved")throw new Error("Seu cadastro ainda não está aprovado.");if(row.role==="admin"){ $("roleLabel").textContent="ADMINISTRAÇÃO CENTRAL";show("adminArea",true);show("cellArea",false);await loadAdmin()}else if(row.role==="celula"){$("roleLabel").textContent="CÉLULA MUNICIPAL";show("cellArea",true);show("adminArea",false);await loadCell()}else throw new Error("Este acesso não pertence a uma Célula nem à Administração Central.");}catch(e){show("app",false);show("loginBox",true);msg("loginMsg",e.message,true)}}
 async function loadAdmin(){const [all,regs,requests,collaborators]=await Promise.all([api("/api/admin/cells"),api("/api/admin/registrations"),api("/api/admin/cell-funding-requests"),api("/api/admin/city-collaborators")]);cells=all;$("cellsCount").textContent=all.length;$("pendingCount").textContent=requests.filter(x=>x.status==="pending").length;
-const users=regs.filter(x=>x.role==="cliente"&&x.status==="approved");$("userSelect").replaceChildren(new Option("Selecione uma conta aprovada",""));users.forEach(u=>$("userSelect").add(new Option((u.full_name||u.email)+" · "+u.email+" (#"+u.id+")",u.id)));
+// Convites são emitidos pela API administrativa; nenhum cadastro público é criado nesta tela.
 $("cellSelect").replaceChildren(new Option("Selecione uma Célula",""));all.forEach(c=>$("cellSelect").add(new Option(c.city+" - "+c.state,c.id)));
 const list=$("cellsList");list.replaceChildren();if(!all.length)list.append(node("p","muted","Nenhuma Célula cadastrada ainda."));all.forEach(c=>{const x=node("div","item");x.append(node("strong","",c.city+" - "+c.state));x.append(node("p","",((c.users?.full_name||c.users?.email||"Responsável sem nome")+" · "+(c.users?.email||""))));x.append(node("span","tag "+(c.status==="active"?"ok":"wait"),c.status==="active"?"Ativa":"Inativa"));list.append(x)});
 const staffBox=$("adminCollaborators");staffBox.replaceChildren();if(!collaborators.length)staffBox.append(node("p","muted","Nenhum colaborador cadastrado."));collaborators.forEach(s=>{const x=node("div","item");x.append(node("strong","",s.full_name+" · "+(s.city_cells?.city||"Cidade")));x.append(node("p","",s.salary_multiplier+" salário(s) de referência · "+s.role_title));x.append(node("span","tag "+(s.status==="active"?"ok":"wait"),s.status==="active"?"Ativo":s.status==="inactive"?"Inativo":"Pendente de revisão"));const b=node("button","btn "+(s.status==="active"?"danger":"gold"),s.status==="active"?"Desativar": "Ativar colaborador");b.addEventListener("click",async()=>{b.disabled=true;try{await api("/api/admin/city-collaborators/"+s.id+"/status",{method:"PATCH",body:JSON.stringify({status:s.status==="active"?"inactive":"active"})});await loadAdmin()}catch(e){alert(e.message);b.disabled=false}});x.append(b);staffBox.append(x)});const target=$("adminRequests");target.replaceChildren();if(!requests.length)target.append(node("p","muted","Nenhuma solicitação recebida."));requests.forEach(r=>{const x=node("div","item");x.append(node("strong","",money(r.amount)+" · "+(r.city_cells?.city||"Cidade")));x.append(node("p","",r.reason));x.append(node("span","tag "+(r.status==="pending"?"wait":r.status==="approved"?"ok":""),r.status==="pending"?"Pendente":r.status==="approved"?"Aprovada":"Recusada"));if(r.status==="pending"){const actions=node("div","row");["approved","rejected"].forEach(status=>{const b=node("button","btn "+(status==="rejected"?"danger":"gold"),status==="approved"?"Autorizar":"Recusar");b.addEventListener("click",async()=>{b.disabled=true;try{await api("/api/admin/cell-funding-requests/"+r.id,{method:"PATCH",body:JSON.stringify({status})});await loadAdmin()}catch(e){alert(e.message);b.disabled=false}});actions.append(b)});x.append(actions)}target.append(x)})}
 async function loadCell(){const c=await api("/api/cell/profile");$("cityName").textContent=c.city+" / "+c.state;const [staff,requests]=await Promise.all([api("/api/cell/collaborators"),api("/api/cell/funding-requests")]);$("collabCount").textContent=staff.length;$("requestCount").textContent=requests.length;const box=$("collaborators");box.replaceChildren();if(!staff.length)box.append(node("p","muted","O colaborador responsável ainda não foi vinculado pela Administração Central."));staff.forEach(s=>{const x=node("div","item");x.append(node("strong","",s.full_name));x.append(node("p","",s.role_title+" · "+s.salary_multiplier+" salário(s) de referência"));x.append(node("span","tag "+(s.status==="active"?"ok":"wait"),s.status==="active"?"Ativo":"Em análise"));box.append(x)});const target=$("cellRequests");target.replaceChildren();if(!requests.length)target.append(node("p","muted","Nenhuma solicitação enviada."));requests.forEach(r=>{const x=node("div","item");x.append(node("strong","",money(r.amount)));x.append(node("p","",r.reason));x.append(node("span","tag "+(r.status==="pending"?"wait":r.status==="approved"?"ok":""),r.status==="pending"?"Aguardando administrador":r.status==="approved"?"Autorizada":"Recusada"));if(r.admin_note)x.append(node("p","", "Observação: "+r.admin_note));target.append(x)})}
-$("createCellForm").addEventListener("submit",async e=>{e.preventDefault();msg("createCellMsg","Criando Célula...");try{await api("/api/admin/cells",{method:"POST",body:JSON.stringify({userId:$("userSelect").value,city:$("city").value,state:$("state").value})});msg("createCellMsg","Célula criada. O usuário selecionado agora tem perfil de Célula.");e.target.reset();$("city").value="Tamboril do Piauí";$("state").value="PI";await loadAdmin()}catch(e){msg("createCellMsg",e.message,true)}});
+$("createCellForm").addEventListener("submit",async e=>{
+  e.preventDefault();msg("createCellMsg","Preparando convite seguro...");
+  const submit=e.target.querySelector("button[type=submit],button:not([type])");if(submit)submit.disabled=true;
+  try{
+    const result=await api("/api/admin/cell-invitations",{method:"POST",body:JSON.stringify({
+      fullName:$("inviteFullName").value.trim(),email:$("inviteEmail").value.trim().toLowerCase(),
+      phone:$("invitePhone").value.trim(),city:$("city").value.trim(),state:$("state").value.trim().toUpperCase()
+    })});
+    msg("createCellMsg",result.message+" Célula: "+result.cell.city+" - "+result.cell.state);
+    e.target.reset();$("city").value="Tamboril do Piauí";$("state").value="PI";await loadAdmin();
+  }catch(error){msg("createCellMsg",error.message,true)}
+  finally{if(submit)submit.disabled=false}
+});
 $("collabForm").addEventListener("submit",async e=>{e.preventDefault();msg("collabMsg","Registrando...");try{await api("/api/admin/cells/"+$("cellSelect").value+"/collaborators",{method:"POST",body:JSON.stringify({fullName:$("collabName").value,salaryMultiplier:Number($("salary").value)})});msg("collabMsg","Colaborador registrado como pendente de revisão.");e.target.reset();await loadAdmin()}catch(e){msg("collabMsg",e.message,true)}});
 $("fundingForm").addEventListener("submit",async e=>{e.preventDefault();msg("fundingMsg","Enviando solicitação...");try{await api("/api/cell/funding-requests",{method:"POST",body:JSON.stringify({amount:Number($("amount").value),reason:$("reason").value})});e.target.reset();msg("fundingMsg","Solicitação enviada à Administração Central.");await loadCell()}catch(e){msg("fundingMsg",e.message,true)}});
-const {data:{session:s}}=await supabase.auth.getSession();if(s){session=s;await loadArea()}
+$("invitePasswordForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const password=$("invitePassword").value;
+  if(password.length<10){msg("invitePasswordMsg","Use pelo menos 10 caracteres.",true);return}
+  if(password!==$("invitePasswordConfirm").value){msg("invitePasswordMsg","As senhas não conferem.",true);return}
+  const button=e.target.querySelector("button");button.disabled=true;
+  try{
+    const {error}=await supabase.auth.updateUser({password});
+    if(error)throw error;
+    msg("invitePasswordMsg","Senha definida com sucesso. Entre com seu e-mail e a nova senha.");
+    await supabase.auth.signOut();session=null;show("app",false);show("loginForm",true);show("invitePasswordForm",false);
+  }catch(error){msg("invitePasswordMsg",error.message||"Não foi possível definir a senha.",true)}
+  finally{button.disabled=false}
+});
+const {data:{session:s}}=await supabase.auth.getSession();
+if(s){
+  session=s;
+  if(new URLSearchParams(window.location.search).get("convite")==="1"){
+    show("loginBox",true);show("app",false);show("loginForm",false);show("invitePasswordForm",true);
+  }else await loadArea();
+}
 </script></body></html>
