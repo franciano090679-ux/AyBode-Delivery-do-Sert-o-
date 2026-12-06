@@ -255,6 +255,9 @@ footer{text-align:center;color:var(--mut);font-size:.85rem;padding:18px 18px 30p
         <h5>Cadastros da plataforma</h5>
         <p>Somente você libera ou bloqueia os cadastros de lojistas e entregadores.</p>
         <div id="adminList"><p>Carregando cadastros...</p></div>
+        <h5>Gestão das Células municipais</h5>
+        <p>Área protegida para acompanhar Células, colaboradores e solicitações, mantendo o controle central do proprietário.</p>
+        <button type="button" id="openCellsCentral" class="secondary-action">Abrir Central de Células</button>
         <h5>Escolher entregador para cada pedido</h5>
         <p>Os pedidos prontos ficam sob seu controle. Escolha quem fará cada entrega.</p>
         <button type="button" id="refreshAdminDispatch" class="secondary-action">Atualizar pedidos</button>
@@ -843,6 +846,7 @@ document.querySelectorAll("[data-payment-filter]").forEach(button => {
 });
 
 document.getElementById("refreshAdminDispatch")?.addEventListener("click", loadAdminDispatch);
+document.getElementById("openCellsCentral")?.addEventListener("click", () => { window.location.href = "/celulas/"; });
 document.getElementById("copyPixKey")?.addEventListener("click", async () => {
   const message = document.getElementById("pixCopyMessage");
   try {
