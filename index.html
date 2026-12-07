@@ -108,7 +108,8 @@ async function loadSubadmins(){
  if(!box||!team||!session)return;
  box.textContent="Carregando responsáveis…";team.textContent="Carregando colaboradores…";
  try{
-  const [cells,collaborators]=await Promise.all([apiGet("/api/admin/cells"),apiGet("/api/admin/city-collaborators")]);\n  const count=document.getElementById("subadminCount");if(count)count.textContent=String(cells.length);
+  const [cells,collaborators]=await Promise.all([apiGet("/api/admin/cells"),apiGet("/api/admin/city-collaborators")]);
+  const count=document.getElementById("subadminCount");if(count)count.textContent=String(cells.length);
   box.replaceChildren();
   if(!cells.length){box.textContent="Nenhum responsável municipal vinculado ainda.";}
   for(const item of cells){
