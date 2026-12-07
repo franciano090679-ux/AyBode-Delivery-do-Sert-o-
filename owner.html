@@ -117,7 +117,12 @@ main{width:100%}
 <section class="section" id="page-security"><div class="heading"><div><div class="eyebrow">Proteção da plataforma</div><h1>Segurança e auditoria</h1><p>Controle de ações, permissões e alterações administrativas.</p></div></div><div class="panel"><h2>Registro de atividades</h2><p>A trilha de auditoria será conectada à base de dados antes da liberação de ações administrativas.</p></div></section>
 </div></main></div>
 <script type="module">
+import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
 const API="https://aybode-delivery-api.onrender.com";
+const configResponse=await fetch(API+"/api/public-config");
+const publicConfig=await configResponse.json();
+if(!configResponse.ok)throw new Error(publicConfig.error||"Configuração de acesso indisponível.");
+const supabase=createClient(publicConfig.supabaseUrl,publicConfig.supabaseAnonKey);
 let session=null;
 let registrationRows=[];
 let cellRows=[];
@@ -144,7 +149,19 @@ function makeUserAction(user,status,label,css){const b=document.createElement("b
 async function loadCollaboratorApprovals(){const box=document.getElementById("collaboratorApprovalList");if(!box||!session)return;box.textContent="Carregando...";try{const r=await fetch(API+"/api/admin/city-collaborators",{headers:{Authorization:"Bearer "+session.access_token}});const rows=await r.json();if(!r.ok)throw new Error(rows.error||"Não foi possível carregar colaboradores.");box.replaceChildren();if(!rows.length){box.textContent="Nenhum colaborador cadastrado.";return;}for(const item of rows){const row=document.createElement("div");row.style.cssText="border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:9px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap";const info=document.createElement("div");const name=document.createElement("strong");name.textContent=item.full_name+" · "+(item.city_cells?.city||"Cidade");const detail=document.createElement("div");detail.style.color="var(--muted)";detail.style.fontSize="12px";detail.textContent=item.role_title+" · "+item.salary_multiplier+" salário(s) de referência · "+(item.status==="pending_review"?"Pendente":item.status==="active"?"Aprovado":"Inativo");info.append(name,detail);row.append(info);if(item.status!=="active"){const approve=document.createElement("button");approve.className="action-btn action-approve";approve.textContent="Aprovar colaborador";approve.addEventListener("click",()=>setCollaboratorStatus(item.id,"active",approve));row.append(approve);}else{const block=document.createElement("button");block.className="action-btn action-block";block.textContent="Desativar";block.addEventListener("click",()=>setCollaboratorStatus(item.id,"inactive",block));row.append(block);}box.append(row);}}catch(e){box.textContent=e.message;}}
 async function setCollaboratorStatus(id,status,button){button.disabled=true;try{const r=await fetch(API+"/api/admin/city-collaborators/"+id+"/status",{method:"PATCH",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({status})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Não foi possível atualizar colaborador.");await loadCollaboratorApprovals();}catch(e){alert(e.message);button.disabled=false;}}
 const OWNER_EMAIL="angelessolucoes2026@gmail.com";
-document.getElementById("loginForm").addEventListener("submit",async e=>{e.preventDefault();msg.textContent="Enviando link de acesso ao e-mail exclusivo...";const {error}=await supabase.auth.signInWithOtp({email:OWNER_EMAIL,options:{shouldCreateUser:false,emailRedirectTo:"https://aybode-central-proprietario.onrender.com/owner.html"}});if(error){msg.textContent="Não foi possível enviar o link. "+error.message;return;}msg.textContent="Link enviado. Abra a mensagem recebida em "+OWNER_EMAIL+" e toque em Entrar na minha central. O link é individual e de uso único.";});
+document.getElementById("loginForm").addEventListener("submit",async e=>{e.preventDefault();msg.textContent="Enviando link de acesso ao e-mail exclusivo...";const {error}=await supabase.auth.signInWithOtp({email:OWNER_EMAIL,options:{shouldCreateUser:false,emailRedirectTo:location.origin+"/owner.html"}});if(error){msg.textContent="Não foi possível enviar o link. "+error.message;return;}msg.textContent="Link enviado. Abra a mensagem recebida em "+OWNER_EMAIL+" e toque em Entrar na minha central. O link é individual e de uso único.";});
 document.getElementById("logout").addEventListener("click",async()=>{await supabase.auth.signOut();session=null;appView.hidden=true;loginView.hidden=false;document.getElementById("loginForm").reset();});
-loginView.hidden=true;appView.hidden=false;document.getElementById("ownerEmail").textContent="Visualização direta";document.getElementById("logout").hidden=true;document.querySelectorAll("#appView form").forEach(form=>form.hidden=true);document.querySelectorAll("#appView button:not([data-page]):not([data-go])").forEach(button=>{button.disabled=true;button.title="Operação administrativa protegida; acesso de visualização."});["subadmins","cities","users","stores","couriers","security"].forEach(name=>{const section=document.getElementById("page-"+name);if(section)section.hidden=true;});
+// A Central principal só abre após autenticação do proprietário geral.
+loginView.hidden=false;
+appView.hidden=true;
+const {data:initialSession}=await supabase.auth.getSession();
+if(initialSession?.session){
+  try{await openSession(initialSession.session);}
+  catch(error){loginView.hidden=false;appView.hidden=true;msg.textContent=error.message||"Acesso não autorizado.";}
+}
+supabase.auth.onAuthStateChange(async(_event,nextSession)=>{
+  if(!nextSession){session=null;appView.hidden=true;loginView.hidden=false;return;}
+  try{await openSession(nextSession);}
+  catch(error){loginView.hidden=false;appView.hidden=true;msg.textContent=error.message||"Acesso não autorizado.";}
+});
 </script></body></html>
