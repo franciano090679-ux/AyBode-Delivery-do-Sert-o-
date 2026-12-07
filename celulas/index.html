@@ -30,19 +30,10 @@
 <section class="card"><h2>Pedidos e operação</h2><p class="muted">Visão municipal dos pedidos, andamento das entregas e indicadores operacionais.</p><span class="tag wait">Em desenvolvimento</span></section>
 <section class="card wide"><h2>Célula das Lojas</h2><p class="muted">Acesso direto à área comercial para consultar vitrines, fachadas, produtos, preços, promoções e ofertas. A célula municipal pode abrir a área das lojas, mas não recebe acesso ao Banco de Dados.</p><a href="/lojas/index.html" style="display:inline-block;background:var(--wine);color:#fff;text-decoration:none;border-radius:10px;padding:11px 16px;font-weight:800;margin-top:5px">Abrir Célula das Lojas</a></section>
 </div>
-<div class="rule">Esta é uma prévia sem autenticação e somente visual. Nenhum cadastro, dado privado, GPS, pagamento ou ação administrativa está disponível nesta demonstração. Quando as funções reais forem liberadas, os acessos operacionais terão autenticação individual e permissões por município.</div>
+<div class="rule">Esta é uma prévia sem autenticação e somente visual. Nenhum cadastro, dado privado, GPS, pagamento ou ação administrativa está disponível nesta demonstração. As operações reais exigem autenticação individual e permissões por município.</div>
+<button id="openCellLogin" class="btn gold" type="button" style="margin-top:16px">Acessar minha Célula</button>
 </section>
 <section id="loginBox" class="card login"><h2>Entrar na sua área</h2><p class="muted">Acesso exclusivo para Administração Central e responsáveis das Células.</p><form id="loginForm"><div class="field"><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required placeholder="seuemail@exemplo.com"></div><div class="field"><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required placeholder="Sua senha"></div><button class="btn" style="width:100%">Entrar com segurança</button><div id="loginMsg" class="msg"></div></form>
-<div class="rule">Ainda não tem acesso? Crie aqui a conta exclusiva do responsável pela Célula. Use uma senha nova e guarde-a em local seguro.</div>
-<button id="showSignup" class="btn light" type="button" style="width:100%;margin-top:12px">Criar acesso da Célula</button>
-<form id="signupForm" class="hidden" style="margin-top:16px">
-<div class="field"><label for="signupName">Nome completo</label><input id="signupName" required minlength="3" autocomplete="name" value="Gracilene Pereira de Aguiar"></div>
-<div class="field"><label for="signupPhone">Telefone</label><input id="signupPhone" required autocomplete="tel" placeholder="(89) 99999-9999"></div>
-<div class="field"><label for="signupEmail">E-mail exclusivo da Célula</label><input id="signupEmail" type="email" required value="gracileneaguar83@com.br" autocomplete="email"></div>
-<div class="field"><label for="signupPassword">Crie uma senha (mínimo de 8 caracteres)</label><input id="signupPassword" type="password" required minlength="8" autocomplete="new-password"></div>
-<div class="field"><label for="signupPassword2">Repita a senha</label><input id="signupPassword2" type="password" required minlength="8" autocomplete="new-password"></div>
-<button class="btn gold" style="width:100%">Criar minha conta</button><div id="signupMsg" class="msg"></div>
-</form>
 </section>
 <section id="app" class="hidden">
 <div class="row between" style="margin:22px 0 8px"><div><div class="eyebrow" id="roleLabel">ÁREA RESTRITA</div><h2 id="welcome" style="margin:3px 0">Bem-vindo</h2></div><button id="logout" class="btn light">Sair da conta</button></div>
@@ -67,15 +58,13 @@ const supabase=createClient("https://iwzhskkgytnmqzbghnsc.supabase.co","sb_publi
 const API="https://aybode-delivery-api.onrender.com";let session=null;let cells=[];
 const $=id=>document.getElementById(id);
 function addPasswordVisibility(id){const input=$(id);if(!input||input.dataset.visibilityReady)return;input.dataset.visibilityReady="true";const wrap=node("div","password-wrap");input.parentNode.insertBefore(wrap,input);wrap.append(input);const toggle=node("button","password-toggle","Mostrar");toggle.type="button";toggle.setAttribute("aria-label","Mostrar senha");toggle.setAttribute("aria-pressed","false");toggle.addEventListener("click",()=>{const visible=input.type==="password";input.type=visible?"text":"password";toggle.textContent=visible?"Ocultar":"Mostrar";toggle.setAttribute("aria-label",visible?"Ocultar senha":"Mostrar senha");toggle.setAttribute("aria-pressed",String(visible));});wrap.append(toggle)}
-["password","signupPassword","signupPassword2"].forEach(addPasswordVisibility);
+["password"].forEach(addPasswordVisibility);
 
 function msg(id,text,error=false){$(id).textContent=text;$(id).className="msg"+(error?" error":"")}
 function money(v){return new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(v||0))}
 function node(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n}
 async function api(path,options={}){const r=await fetch(API+path,{...options,headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Não foi possível concluir a operação.");return d}
 function show(id,on){$(id).classList.toggle("hidden",!on)}
-$("showSignup").addEventListener("click",()=>{show("signupForm",true);$("signupForm").scrollIntoView({behavior:"smooth",block:"center"})});
-$("signupForm").addEventListener("submit",async e=>{e.preventDefault();msg("signupMsg","O cadastro de responsáveis municipais agora é feito somente por convite individual. Solicite o link ao proprietário da AyBode.",true);});
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();msg("loginMsg","Validando acesso...");const {data,error}=await supabase.auth.signInWithPassword({email:$("email").value.trim().toLowerCase(),password:$("password").value});if(error){msg("loginMsg","E-mail ou senha inválidos, ou conta ainda não confirmada.",true);return}session=data.session;await loadArea()});
 $("logout").addEventListener("click",async()=>{await supabase.auth.signOut();session=null;show("app",false);show("loginBox",true)});
 async function loadArea(){show("loginBox",false);show("app",true);const {data:{user}}=await supabase.auth.getUser();$("welcome").textContent="Olá, "+(user.user_metadata?.full_name||user.email);try{const me=await fetch(API+"/health");if(!me.ok)throw new Error("Serviço temporariamente indisponível.");const {data:row,error}=await supabase.from("users").select("id,role,full_name,status").eq("auth_user_id",user.id).single();if(error||!row||row.status!=="approved")throw new Error("Seu cadastro ainda não está aprovado.");if(row.role==="admin"){ $("roleLabel").textContent="ADMINISTRAÇÃO CENTRAL";show("adminArea",true);show("cellArea",false);await loadAdmin()}else if(row.role==="celula"){$("roleLabel").textContent="CÉLULA MUNICIPAL";show("cellArea",true);show("adminArea",false);await loadCell()}else throw new Error("Este acesso não pertence a uma Célula nem à Administração Central.");}catch(e){show("app",false);show("loginBox",true);msg("loginMsg",e.message,true)}}
@@ -89,5 +78,8 @@ $("createCellForm").addEventListener("submit",async e=>{e.preventDefault();msg("
 $("collabForm").addEventListener("submit",async e=>{e.preventDefault();msg("collabMsg","Registrando...");try{await api("/api/admin/cells/"+$("cellSelect").value+"/collaborators",{method:"POST",body:JSON.stringify({fullName:$("collabName").value,salaryMultiplier:Number($("salary").value)})});msg("collabMsg","Colaborador registrado como pendente de revisão.");e.target.reset();await loadAdmin()}catch(e){msg("collabMsg",e.message,true)}});
 $("fundingForm").addEventListener("submit",async e=>{e.preventDefault();msg("fundingMsg","Enviando solicitação...");try{await api("/api/cell/funding-requests",{method:"POST",body:JSON.stringify({amount:Number($("amount").value),reason:$("reason").value})});e.target.reset();msg("fundingMsg","Solicitação enviada à Administração Central.");await loadCell()}catch(e){msg("fundingMsg",e.message,true)}});
 $("loginBox").classList.add("hidden");$("app").classList.add("hidden");$("prototypePreview").classList.remove("hidden");
+$("openCellLogin").addEventListener("click",()=>{show("prototypePreview",false);show("loginBox",true);$("loginBox").scrollIntoView({behavior:"smooth",block:"start"});});
+const {data:existingSession}=await supabase.auth.getSession();
+if(existingSession?.session){session=existingSession.session;await loadArea();}
 
 </script></body></html>
