@@ -55,6 +55,10 @@ async function ownsShop(userId, shopId) {
   const q = await pool.query('SELECT id FROM shops WHERE id=$1 AND user_id=$2', [shopId, userId]);
   return q.rowCount > 0;
 }
+app.get('/api/public-config', (_req,res) => {
+  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_ANON_KEY) return res.status(503).json({error:'Configuração pública do Supabase indisponível.'});
+  res.set('Cache-Control','no-store').json({supabaseUrl:process.env.SUPABASE_URL,supabaseAnonKey:process.env.SUPABASE_ANON_KEY});
+});
 app.get('/health', async (_req, res) => {
   try {
     await pool.query('SELECT 1');
@@ -360,6 +364,47 @@ app.patch('/api/admin/users/:id/status', auth(['admin']), async (req,res) => {
   await pool.query('INSERT INTO audit_log(actor_user_id,action,entity,entity_id) VALUES($1,$2,$3,$4)',
     [req.user.id,'status:'+status,'user',req.params.id]);
   res.json(q.rows[0]);
+});
+
+// Exchange the owner's verified Supabase email session for the API's own short-lived admin token.
+app.post('/api/auth/owner-session', async (req,res) => {
+  try {
+    const accessToken=clean(req.body?.accessToken);
+    if (!accessToken || !process.env.SUPABASE_URL || !process.env.SUPABASE_ANON_KEY) return res.status(400).json({error:'Sessão de proprietário inválida.'});
+    const verified=await fetch(process.env.SUPABASE_URL.replace(/\/$/, '')+'/auth/v1/user',{headers:{apikey:process.env.SUPABASE_ANON_KEY,Authorization:'Bearer '+accessToken}});
+    const identity=await verified.json().catch(()=>({}));
+    const ownerEmail=clean(process.env.ADMIN_EMAIL).toLowerCase();
+    if(!verified.ok || !identity.email || identity.email.toLowerCase()!==ownerEmail) return res.status(403).json({error:'Acesso exclusivo do proprietário geral.'});
+    const q=await pool.query("SELECT id,email,role,full_name,status FROM users WHERE lower(email)=lower($1) AND role='admin' AND status='approved'",[ownerEmail]);
+    if(!q.rowCount) return res.status(403).json({error:'Conta administrativa do proprietário não está aprovada na base do Bode.'});
+    res.json({token:tokenFor(q.rows[0]),user:{email:q.rows[0].email,role:q.rows[0].role,fullName:q.rows[0].full_name}});
+  } catch { res.status(401).json({error:'Não foi possível validar a sessão do proprietário.'}); }
+});
+app.get('/api/admin/cells', auth(['admin']), async (_req,res) => {
+  const q=await pool.query(`SELECT c.id,c.city,c.state,c.status,c.created_at,
+    CASE WHEN u.id IS NULL THEN NULL ELSE json_build_object('full_name',u.full_name,'email',u.email,'status',u.status) END AS users
+    FROM city_cells c LEFT JOIN users u ON u.id=c.manager_user_id ORDER BY c.city,c.state`);
+  res.json(q.rows);
+});
+app.get('/api/admin/dashboard', auth(['admin']), async (_req,res) => {
+  const count=async(sql)=>Number((await pool.query(sql)).rows[0].n||0);
+  const [users,shops,products,customers,couriers,orders,cityCells,pendingApprovals,openOrders,completedOrders]=await Promise.all([
+    count("SELECT count(*)::int n FROM users"),count("SELECT count(*)::int n FROM shops"),count("SELECT count(*)::int n FROM products"),
+    count("SELECT count(*)::int n FROM customers"),count("SELECT count(*)::int n FROM couriers"),count("SELECT count(*)::int n FROM orders"),
+    count("SELECT count(*)::int n FROM city_cells"),count("SELECT count(*)::int n FROM users WHERE status='pending'"),
+    count("SELECT count(*)::int n FROM orders WHERE status IN ('pending','confirmed','preparing','ready_for_pickup','out_for_delivery')"),
+    count("SELECT count(*)::int n FROM orders WHERE status='delivered'")
+  ]);
+  res.json({users,shops,products,customers,couriers,orders,cityCells,pendingApprovals,openOrders,completedOrders,generatedAt:new Date().toISOString()});
+});
+app.get('/api/admin/couriers', auth(['admin']), async (_req,res) => {
+  const q=await pool.query(`SELECT c.id,c.vehicle_type,c.availability,c.city,c.state,c.address,c.created_at,
+    u.full_name,u.email,u.phone,u.status AS account_status,
+    count(o.id) FILTER (WHERE o.status='out_for_delivery')::int AS active_deliveries,
+    count(o.id) FILTER (WHERE o.status='delivered')::int AS completed_deliveries
+    FROM couriers c JOIN users u ON u.id=c.user_id LEFT JOIN orders o ON o.courier_id=c.id
+    GROUP BY c.id,u.id ORDER BY u.full_name`);
+  res.json(q.rows);
 });
 app.use((err,_req,res,_next)=>{ console.error(err); res.status(500).json({error:'Erro interno.'}); });
 initDb().catch(e=>console.error('Falha ao inicializar banco:',e));
