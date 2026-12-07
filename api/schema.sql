@@ -119,3 +119,16 @@ ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE order_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE order_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE audit_log ENABLE ROW LEVEL SECURITY;
+
+-- Municipality cells managed only through the owner's administrative API.
+CREATE TABLE IF NOT EXISTS city_cells (
+  id BIGSERIAL PRIMARY KEY,
+  city TEXT NOT NULL,
+  state CHAR(2) NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','inactive')),
+  manager_user_id BIGINT REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (city,state)
+);
+CREATE INDEX IF NOT EXISTS idx_city_cells_status ON city_cells(status);
