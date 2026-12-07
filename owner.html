@@ -103,7 +103,9 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.0";
 const supabase=createClient("https://iwzhskkgytnmqzbghnsc.supabase.co","sb_publishable_YiiTkQGb2OnNxrVOKnKm3A_4fsE0G_6");
 const API="https://aybode-delivery-api.onrender.com";
 let session=null;
-let registrationRows=[];\nlet cellRows=[];\nlet selectedCell=null;
+let registrationRows=[];
+let cellRows=[];
+let selectedCell=null;
 const loginView=document.getElementById("loginView"),appView=document.getElementById("appView"),msg=document.getElementById("loginMessage");
 function page(name){document.querySelectorAll(".section").forEach(x=>x.classList.toggle("active",x.id==="page-"+name));document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("active",x.dataset.page===name));const btn=document.querySelector('[data-page="'+name+'"]');document.getElementById("pageTop").textContent=btn?.textContent.trim()||"Central do Proprietário";if(name==="subadmins"&&session)loadSubadminManagement();if(name==="billing"||name==="seller-profits")loadFinancialPreview();}
 
@@ -113,8 +115,6 @@ function openCellDetail(cell){selectedCell=cell;document.getElementById("cellDet
 async function loadFinancialPreview(){const body=document.getElementById("billingRows");if(body&&!body.dataset.loaded){body.dataset.loaded="true";} }
 function updateSplitPreview(){const amount=Math.max(0,Number(document.getElementById("splitSale").value)||0);const seller=Math.min(100,Math.max(0,Number(document.getElementById("splitSellerPct").value)||0));const platform=Math.min(100,Math.max(0,Number(document.getElementById("splitPlatformPct").value)||0));const currency=v=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(v);document.getElementById("splitSellerValue").textContent=currency(amount*seller/100);document.getElementById("splitPlatformValue").textContent=currency(amount*platform/100);document.getElementById("splitRemaining").textContent=currency(amount*(100-seller-platform)/100);const warning=document.getElementById("splitWarning");if(seller+platform>100){warning.textContent="A soma dos percentuais ultrapassa 100%. Corrija antes de aprovar uma regra.";warning.style.color="#a52c31";}else{warning.textContent="Simulação local: não altera pagamentos, saldo ou comissão real.";warning.style.color="#745719";}}
 ["splitSale","splitSellerPct","splitPlatformPct"].forEach(id=>document.getElementById(id)?.addEventListener("input",updateSplitPreview));
-document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>page(b.dataset.go)));
-
 document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>page(b.dataset.page)));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>page(b.dataset.go)));
 async function openSession(s){if((s?.user?.email||"").toLowerCase()!=="angelessolucoes2026@gmail.com"){await supabase.auth.signOut();throw new Error("Este painel é exclusivo do e-mail do proprietário.");}const response=await fetch(API+"/api/admin/registrations",{headers:{Authorization:"Bearer "+s.access_token}});const result=await response.json().catch(()=>({}));if(!response.ok){await supabase.auth.signOut();throw new Error(result.error||"A API não autorizou o acesso administrativo.");}if(!Array.isArray(result)){await supabase.auth.signOut();throw new Error("A resposta da API administrativa é inválida.");}session=s;loginView.hidden=true;appView.hidden=false;document.getElementById("ownerEmail").textContent=s.user.email;registrationRows=result;renderUsers(result);await loadCollaboratorApprovals();await loadSubadminManagement();}
