@@ -12,6 +12,25 @@
 <body><main class="shell">
 <header class="top"><div class="brand"><img src="/assets/aybode-identidade.jpg" alt="Mascote oficial AyBode"><span><b><span style="color:var(--wine)">Ay</span>Bode</b><small>Central de Células</small></span></div><span class="pill">GESTÃO MUNICIPAL · SERTÃO</span></header>
 <section class="hero"><div><div class="eyebrow">Uma cidade, uma célula, um só padrão</div><h1>Central de Gestão<br><span style="color:var(--wine)">Células AyBode</span></h1><p>Uma operação organizada por cidade, com transparência, acompanhamento e autorização financeira centralizada.</p></div><div class="hero-mark"><img src="/assets/aybode-identidade.jpg" alt="Marca oficial AyBode"></div></section>
+<section id="prototypePreview" class="card" style="margin-bottom:18px">
+<div class="hero" style="margin-bottom:18px">
+<div><div class="eyebrow">Protótipo aberto · sem senha</div><h1>Central de Gestão<br><span style="color:var(--wine)">Células Municipais</span></h1><p>Prévia visual da área dos administradores municipais. Acesso livre para conhecer a interface, sem exibir dados pessoais ou liberar operações administrativas.</p></div>
+<div class="hero-mark"><img src="/assets/aybode-mascote.webp" alt="Mascote oficial AyBode"></div>
+</div>
+<div class="stats">
+<div class="stat"><strong>01</strong><small>CIDADE PILOTO</small><p class="muted">Tamboril do Piauí · PI</p></div>
+<div class="stat"><strong>05</strong><small>ÁREAS PLANEJADAS</small><p class="muted">Gestão municipal integrada</p></div>
+<div class="stat"><strong>Aberto</strong><small>ACESSO AO PROTÓTIPO</small><p class="muted">Sem senha nesta versão de demonstração</p></div>
+</div>
+<div class="grid">
+<section class="card"><h2>Entregadores</h2><p class="muted">Área prevista para cadastro, aprovação, bloqueio, disponibilidade e histórico de entregas.</p><span class="tag wait">Em desenvolvimento</span></section>
+<section class="card"><h2>Clientes</h2><p class="muted">Área prevista para cadastro e consulta dos clientes vinculados à cidade, com endereço e ponto de referência.</p><span class="tag wait">Em desenvolvimento</span></section>
+<section class="card"><h2>GPS e entregas</h2><p class="muted">Mapa planejado para acompanhar entregadores durante o expediente, somente com autorização e compartilhamento ativo.</p><span class="tag wait">Em desenvolvimento</span></section>
+<section class="card"><h2>Pedidos e operação</h2><p class="muted">Visão municipal dos pedidos, andamento das entregas e indicadores operacionais.</p><span class="tag wait">Em desenvolvimento</span></section>
+<section class="card wide"><h2>Banco de Dados</h2><p class="muted">A página permanece separada e integrada à opção Banco de Dados da Central de Comando. A demonstração não consulta nem altera registros reais.</p><span class="tag ok">Integrada à Central</span></section>
+</div>
+<div class="rule">Esta é uma prévia sem autenticação e somente visual. Nenhum cadastro, dado privado, GPS, pagamento ou ação administrativa está disponível nesta demonstração. Quando as funções reais forem liberadas, os acessos operacionais terão autenticação individual e permissões por município.</div>
+</section>
 <section id="loginBox" class="card login"><h2>Entrar na sua área</h2><p class="muted">Acesso exclusivo para Administração Central e responsáveis das Células.</p><form id="loginForm"><div class="field"><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required placeholder="seuemail@exemplo.com"></div><div class="field"><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required placeholder="Sua senha"></div><button class="btn" style="width:100%">Entrar com segurança</button><div id="loginMsg" class="msg"></div></form>
 <div class="rule">Ainda não tem acesso? Crie aqui a conta exclusiva do responsável pela Célula. Use uma senha nova e guarde-a em local seguro.</div>
 <button id="showSignup" class="btn light" type="button" style="width:100%;margin-top:12px">Criar acesso da Célula</button>
@@ -68,5 +87,6 @@ async function loadCell(){const c=await api("/api/cell/profile");$("cityName").t
 $("createCellForm").addEventListener("submit",async e=>{e.preventDefault();msg("createCellMsg","Criando Célula...");try{await api("/api/admin/cells",{method:"POST",body:JSON.stringify({userId:$("userSelect").value,city:$("city").value,state:$("state").value})});msg("createCellMsg","Célula criada. O usuário selecionado agora tem perfil de Célula.");e.target.reset();$("city").value="Tamboril do Piauí";$("state").value="PI";await loadAdmin()}catch(e){msg("createCellMsg",e.message,true)}});
 $("collabForm").addEventListener("submit",async e=>{e.preventDefault();msg("collabMsg","Registrando...");try{await api("/api/admin/cells/"+$("cellSelect").value+"/collaborators",{method:"POST",body:JSON.stringify({fullName:$("collabName").value,salaryMultiplier:Number($("salary").value)})});msg("collabMsg","Colaborador registrado como pendente de revisão.");e.target.reset();await loadAdmin()}catch(e){msg("collabMsg",e.message,true)}});
 $("fundingForm").addEventListener("submit",async e=>{e.preventDefault();msg("fundingMsg","Enviando solicitação...");try{await api("/api/cell/funding-requests",{method:"POST",body:JSON.stringify({amount:Number($("amount").value),reason:$("reason").value})});e.target.reset();msg("fundingMsg","Solicitação enviada à Administração Central.");await loadCell()}catch(e){msg("fundingMsg",e.message,true)}});
-const {data:{session:s}}=await supabase.auth.getSession();if(s){session=s;await loadArea()}
+$("loginBox").classList.add("hidden");$("app").classList.add("hidden");$("prototypePreview").classList.remove("hidden");
+
 </script></body></html>
