@@ -510,6 +510,41 @@ app.patch('/api/admin/users/:id/status', auth(['admin']), async (req, res) => {
 });
 
 
+/* Painel central do proprietário: somente indicadores agregados. */
+app.get('/api/admin/dashboard', auth(['admin']), async (req, res) => {
+  const countRows = async (table, filters = []) => {
+    let query = req.supabase.from(table).select('id', { count: 'exact', head: true });
+    for (const [column, operator, value] of filters) query = query[operator](column, value);
+    const { count, error } = await query;
+    if (error) throw error;
+    return count || 0;
+  };
+  try {
+    const [
+      users, shops, products, customers, couriers, orders, cityCells,
+      pendingApprovals, openOrders, completedOrders
+    ] = await Promise.all([
+      countRows('users'),
+      countRows('shops'),
+      countRows('products'),
+      countRows('customers'),
+      countRows('couriers'),
+      countRows('orders'),
+      countRows('city_cells'),
+      countRows('users', [['status', 'eq', 'pending']]),
+      countRows('orders', [['status', 'in', ['pending','confirmed','preparing','ready_for_pickup','out_for_delivery']]]),
+      countRows('orders', [['status', 'eq', 'delivered']])
+    ]);
+    return res.json({
+      users, shops, products, customers, couriers, orders, cityCells,
+      pendingApprovals, openOrders, completedOrders,
+      generatedAt: new Date().toISOString()
+    });
+  } catch (error) {
+    return fail(res, error, 'Não foi possível carregar os indicadores da Central Bode.');
+  }
+});
+
 /* Células municipais: acesso isolado por cidade e recursos sob autorização central. */
 app.get('/api/admin/cells', auth(['admin']), async (req, res) => {
   const { data, error } = await req.supabase.from('city_cells')
