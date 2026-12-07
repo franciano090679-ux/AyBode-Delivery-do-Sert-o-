@@ -106,6 +106,29 @@ app.use('/api', (_req, res, next) => {
   return next();
 });
 
+// Login de perfis de operação: o telefone é dado de contato, nunca credencial.
+app.post('/api/auth/login', async (req, res) => {
+  const email = clean(req.body?.email).toLowerCase();
+  const password = String(req.body?.password || '');
+  if (!email || !password) return res.status(400).json({ error: 'Informe e-mail e senha.' });
+  const client = createClient(supabaseUrl, supabaseKey, {
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false }
+  });
+  const { data, error } = await client.auth.signInWithPassword({ email, password });
+  if (error || !data?.session?.access_token) return res.status(401).json({ error: 'E-mail ou senha inválidos.' });
+  const token = data.session.access_token;
+  const scoped = userClient(token);
+  const { data: profile, error: profileError } = await scoped.from('users')
+    .select('id,email,role,full_name,status')
+    .eq('auth_user_id', data.user.id)
+    .maybeSingle();
+  if (profileError || !profile || profile.status !== 'approved') {
+    await client.auth.signOut();
+    return res.status(403).json({ error: 'Conta não aprovada ou perfil AyBode não vinculado.' });
+  }
+  return res.json({ token, user: { email: profile.email, role: profile.role, fullName: profile.full_name } });
+});
+
 // Public catalog: only approved stores and available products are exposed by RLS.
 app.get('/api/shops', async (_req, res) => {
   const { data, error } = await supabaseAnon
@@ -284,6 +307,14 @@ app.post('/api/orders', auth(['cliente']), async (req, res) => {
   });
   if (error) return fail(res, error, 'Não foi possível criar o pedido.');
   return res.status(201).json({ message: 'Pedido recebido. A loja precisa confirmar.', order: data });
+});
+
+
+// O entregador recebe exclusivamente pedidos atribuídos à própria conta.
+app.get('/api/courier/orders', auth(['entregador']), async (req, res) => {
+  const { data, error } = await req.supabase.rpc('courier_my_orders');
+  if (error) return fail(res, error, 'Não foi possível carregar suas entregas.');
+  return res.json(Array.isArray(data) ? data : []);
 });
 
 app.get('/api/orders', auth(), async (req, res) => {
