@@ -9,7 +9,7 @@
 header{position:sticky;top:0;z-index:5;background:#11170ff2;border-bottom:1px solid var(--line);padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px}
 .brand{font-weight:900;font-size:18px;display:flex;align-items:center;gap:9px}.brand img{width:43px;height:43px;object-fit:contain;background:#fff;border-radius:11px;padding:2px}.brand span{color:var(--lime)}.pill{font-size:11px;border:1px solid var(--line);border-radius:30px;padding:7px 10px;color:var(--muted)}
 main{width:min(720px,100%);margin:auto;padding:16px 14px 40px}.hero{padding:8px 2px 14px}.hero h1{font-size:29px;line-height:1.08;margin:4px 0 7px}.hero p{color:var(--muted);margin:0;font-size:14px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0}.card h2{font-size:17px;margin:0 0 12px}.field{display:block;margin:10px 0;color:var(--muted);font-size:13px}.field input{display:block;width:100%;margin-top:6px;padding:14px;border-radius:12px;border:1px solid var(--line);background:#10160f;color:white;font-size:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0}.card h2{font-size:17px;margin:0 0 12px}.field{display:block;margin:10px 0;color:var(--muted);font-size:13px}.field input{display:block;width:100%;margin-top:6px;padding:14px;border-radius:12px;border:1px solid var(--line);background:#10160f;color:white;font-size:16px}.password-wrap{display:flex;align-items:center;gap:7px}.password-wrap input{flex:1;min-width:0}.password-toggle{background:#303d2b;color:white;border:1px solid #53634b;border-radius:10px;padding:11px;font-size:12px;font-weight:850;cursor:pointer;white-space:nowrap}
 button,.btn{border:0;border-radius:13px;padding:14px 16px;background:var(--lime);color:#17200f;font-weight:850;font-size:15px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;min-height:48px;cursor:pointer}
 .secondary{background:#303d2b;color:white;border:1px solid #53634b}.wide{width:100%}.row{display:flex;gap:9px;flex-wrap:wrap}.muted{color:var(--muted);font-size:13px}.status{min-height:20px;color:var(--muted);font-size:13px;margin-top:8px}
 .order{border:1px solid #45543e;border-radius:15px;padding:14px;margin:10px 0;background:#151d13}.order h3{margin:0 0 5px;font-size:18px}.order p{margin:6px 0}.tag{display:inline-block;background:#2e4024;color:var(--lime);padding:5px 9px;border-radius:30px;font-size:11px;font-weight:800}
@@ -24,7 +24,7 @@ button,.btn{border:0;border-radius:13px;padding:14px 16px;background:var(--lime)
 <section class="card" id="loginCard">
 <h2>Entrar na área do entregador</h2>
 <label class="field">E-mail<input id="email" type="email" autocomplete="username" placeholder="Seu e-mail"></label>
-<label class="field">Senha<input id="password" type="password" autocomplete="current-password" placeholder="Sua senha"></label>
+<label class="field">Senha<span class="password-wrap"><input id="password" type="password" autocomplete="current-password" placeholder="Sua senha"><button id="togglePassword" class="password-toggle" type="button" aria-label="Mostrar senha" aria-pressed="false">Mostrar</button></span></label>
 <div class="row"><button class="wide" id="login">Entrar</button></div><p class="status" id="loginStatus" aria-live="polite"></p>
 </section>
 <section id="app" hidden>
@@ -37,7 +37,7 @@ button,.btn{border:0;border-radius:13px;padding:14px 16px;background:var(--lime)
 const API='https://aybode-delivery-api.onrender.com';
 let token=sessionStorage.getItem('aybode_courier_token')||'';
 const $=id=>document.getElementById(id);
-async function request(path,options={}){const r=await fetch(API+path,{...options,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Falha de comunicação com o servidor.');return d}
+$("togglePassword").addEventListener("click",()=>{const input=$("password"),visible=input.type==="password";input.type=visible?"text":"password";$("togglePassword").textContent=visible?"Ocultar":"Mostrar";$("togglePassword").setAttribute("aria-label",visible?"Ocultar senha":"Mostrar senha");$("togglePassword").setAttribute("aria-pressed",String(visible));});\nasync function request(path,options={}){const r=await fetch(API+path,{...options,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Falha de comunicação com o servidor.');return d}
 function showApp(user){$('loginCard').hidden=true;$('app').hidden=false;$('courierName').textContent=user?.fullName||'Entregador';loadOrders()}
 function safe(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function phoneLinks(phone,label){if(!phone)return '<span class="muted">Contato não cadastrado</span>';const p=String(phone).replace(/\D/g,'');return '<strong>'+safe(phone)+'</strong><div class="row" style="margin-top:8px"><a class="btn secondary" href="tel:'+p+'">Ligar '+label+'</a><a class="btn" target="_blank" rel="noopener" href="https://wa.me/'+p+'">WhatsApp</a></div>'}
