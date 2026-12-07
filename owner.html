@@ -54,6 +54,7 @@ main{width:100%}
 <button data-page="subadmins"><span>♙</span>Subadministradores</button>
 <button data-page="cities"><span>⌖</span>Municípios</button>
 <button data-page="users"><span>♧</span>Usuários e cadastros</button>
+<button data-page="database"><span>▤</span>Banco de Dados</button>
 <button data-page="stores"><span>▣</span>Lojistas</button>
 <button data-page="couriers"><span>➤</span>Entregadores</button>
 <button data-page="billing"><span>R$</span>Faturamento</button>
@@ -98,6 +99,15 @@ main{width:100%}
 <div class="heading"><div><div class="eyebrow">Unidade municipal</div><h1 id="cellDetailTitle">Célula municipal</h1><p id="cellDetailSubtitle">Detalhes da célula selecionada.</p></div><span class="status">Acesso do proprietário</span></div>
 <div class="cell-open-card"><h2 id="cellDetailName">Município</h2><p id="cellDetailInfo">Carregando informações...</p><div class="row"><button class="action-btn action-approve" id="openCellPortal" type="button">Abrir painel da Célula</button><button class="action-btn" data-go="cities" type="button">Voltar aos municípios</button></div></div>
 <div class="finance-note">A página individual é aberta pelo menu superior. Dados financeiros e operacionais desta cidade serão exibidos quando as rotas da API estiverem conectadas.</div>
+</section>
+<section class="section" id="page-database">
+<div class="heading"><div><div class="eyebrow">Base operacional</div><h1>Banco de Dados</h1><p>Acesse a área municipal integrada à Central de Comando, mantendo o painel de Células em página separada.</p></div><span class="status">Acesso pela Central</span></div>
+<div class="panel">
+<h2>Células dos Administradores Municipais</h2>
+<p>Área separada para gestão municipal. O acesso continua protegido pelo login individual e pelas permissões vinculadas à cidade.</p>
+<div class="notice">A página de Células mantém seu próprio endereço e sua própria interface. A Central de Comando funciona como ponto de entrada; o acesso aos dados e às operações depende da autenticação e das permissões do usuário.</div>
+<p style="margin-top:18px"><a href="/celulas/index.html" target="_blank" rel="noopener noreferrer" style="display:inline-block;background:#101d2c;color:#fff;text-decoration:none;border-radius:10px;padding:12px 18px;font-weight:750">Abrir Células Municipais</a></p>
+</div>
 </section>
 <section class="section" id="page-security"><div class="heading"><div><div class="eyebrow">Proteção da plataforma</div><h1>Segurança e auditoria</h1><p>Controle de ações, permissões e alterações administrativas.</p></div></div><div class="panel"><h2>Registro de atividades</h2><p>A trilha de auditoria será conectada à base de dados antes da liberação de ações administrativas.</p></div></section>
 </div></main></div>
