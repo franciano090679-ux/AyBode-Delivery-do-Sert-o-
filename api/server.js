@@ -26,6 +26,13 @@ app.use(cors({ origin: allowedOrigins }));
 app.use(express.json({ limit: '32kb', verify: (req, _res, buffer) => { req.rawBody = Buffer.from(buffer); } }));
 app.get('/healthz', (_req, res) => res.json({ ok: true, service: 'aybode-api' }));
 
+// A URL e a chave anon do Supabase são configurações públicas do cliente.
+// Nenhuma chave de serviço ou segredo é exposto por esta rota.
+app.get('/api/public-config', (_req, res) => {
+  if (!supabaseUrl || !supabaseKey) return res.status(503).json({ error: 'Configuração pública indisponível.' });
+  return res.json({ supabaseUrl, supabaseAnonKey: supabaseKey });
+});
+
 // Robô Vendedor: endpoints isolados; gravação exige SUPABASE_SERVICE_ROLE_KEY no servidor.
 registerSalesRobot(app);
 
