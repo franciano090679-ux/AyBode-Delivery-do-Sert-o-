@@ -1,68 +1,52 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#171b16">
-<title>AyBode | Área do Entregador</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#11170f"><title>AyBode | Entregador</title>
 <style>
-:root{color-scheme:dark;--bg:#10140f;--panel:#1b211a;--line:#303a2d;--muted:#aab5a4;--lime:#b8e36a;--white:#f5f7f1}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% -10%,#303d26 0,#10140f 48%);color:var(--white);font:16px/1.45 system-ui,Arial,sans-serif}
-header{padding:18px clamp(16px,4vw,42px);display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:#10140fe8;position:sticky;top:0;z-index:3}
-.brand{font-weight:900;letter-spacing:.5px}.brand span{color:var(--lime)}.tag{font-size:12px;color:var(--muted);border:1px solid var(--line);padding:7px 10px;border-radius:30px}
-main{width:min(1100px,94%);margin:26px auto 56px}.intro{display:flex;justify-content:space-between;gap:20px;align-items:end;margin-bottom:22px}.intro h1{font-size:clamp(27px,4vw,40px);line-height:1.05;margin:0 0 8px}.intro p{color:var(--muted);margin:0}.grid{display:grid;grid-template-columns:1.15fr .85fr;gap:18px}.card{background:linear-gradient(145deg,#20281e,#171d16);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:0 14px 35px #0003}.card h2{font-size:19px;margin:0 0 14px}.map{height:270px;border-radius:14px;border:1px solid #46513e;background:linear-gradient(35deg,#283526,#35452f 45%,#263326);position:relative;overflow:hidden;display:grid;place-items:center;text-align:center;padding:18px}
-.map:before,.map:after{content:"";position:absolute;width:140%;height:2px;background:#9bac7b33;transform:rotate(-24deg)}.map:after{transform:rotate(37deg)}.map-inner{position:relative;z-index:1;background:#131a13d9;border:1px solid #526344;border-radius:16px;padding:16px;max-width:310px}.pin{font-size:35px}.map small{display:block;color:var(--muted);margin-top:6px}
-button,.action{border:0;border-radius:12px;padding:12px 16px;background:var(--lime);color:#17200e;font-weight:800;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px}
-button.secondary,.action.secondary{background:#303b2b;color:var(--white);border:1px solid #46543d}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:13px}.status{font-size:13px;color:var(--muted);margin-top:10px;min-height:20px}
-.store-photo{height:185px;border-radius:14px;border:1px dashed #647454;background:linear-gradient(135deg,#34432d,#1d281c);display:grid;place-items:center;overflow:hidden;color:#dce8cf;text-align:center}.store-photo img{width:100%;height:100%;object-fit:cover}.store-photo .placeholder{padding:15px}.store-meta{margin-top:13px}.store-meta strong{font-size:18px}.store-meta p{margin:4px 0;color:var(--muted);font-size:14px}
-.contact{display:flex;justify-content:space-between;gap:14px;align-items:center;padding:13px 0;border-top:1px solid var(--line)}.contact:first-of-type{border-top:0}.contact small{color:var(--muted);display:block}.contact strong{display:block}.contact .actions{margin:0}
-input{width:100%;background:#111710;border:1px solid #3a4734;color:var(--white);padding:11px;border-radius:10px;margin-top:7px}label{display:block;color:var(--muted);font-size:13px;margin-top:10px}
-.note{font-size:12px;color:var(--muted);margin-top:18px;padding:12px;border-left:3px solid var(--lime);background:#1b2318;border-radius:0 10px 10px 0}
-@media(max-width:760px){.grid{grid-template-columns:1fr}.intro{align-items:start;flex-direction:column}.map{height:235px}header{position:static}.contact{align-items:flex-start;flex-direction:column}}
-</style>
-</head>
+:root{color-scheme:dark;--bg:#10150f;--panel:#1b2419;--line:#35432f;--lime:#c2e879;--muted:#b1bba9;--white:#f7f8f4}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--white);font:16px/1.45 system-ui,Arial,sans-serif}
+header{position:sticky;top:0;z-index:5;background:#11170ff2;border-bottom:1px solid var(--line);padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.brand{font-weight:900;font-size:18px}.brand span{color:var(--lime)}.pill{font-size:11px;border:1px solid var(--line);border-radius:30px;padding:7px 10px;color:var(--muted)}
+main{width:min(720px,100%);margin:auto;padding:16px 14px 40px}.hero{padding:8px 2px 14px}.hero h1{font-size:29px;line-height:1.08;margin:4px 0 7px}.hero p{color:var(--muted);margin:0;font-size:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0}.card h2{font-size:17px;margin:0 0 12px}.field{display:block;margin:10px 0;color:var(--muted);font-size:13px}.field input{display:block;width:100%;margin-top:6px;padding:14px;border-radius:12px;border:1px solid var(--line);background:#10160f;color:white;font-size:16px}
+button,.btn{border:0;border-radius:13px;padding:14px 16px;background:var(--lime);color:#17200f;font-weight:850;font-size:15px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;min-height:48px;cursor:pointer}
+.secondary{background:#303d2b;color:white;border:1px solid #53634b}.wide{width:100%}.row{display:flex;gap:9px;flex-wrap:wrap}.muted{color:var(--muted);font-size:13px}.status{min-height:20px;color:var(--muted);font-size:13px;margin-top:8px}
+.order{border:1px solid #45543e;border-radius:15px;padding:14px;margin:10px 0;background:#151d13}.order h3{margin:0 0 5px;font-size:18px}.order p{margin:6px 0}.tag{display:inline-block;background:#2e4024;color:var(--lime);padding:5px 9px;border-radius:30px;font-size:11px;font-weight:800}
+.contact{padding:10px 0;border-top:1px solid var(--line)}.contact:first-child{border-top:0}.contact strong{display:block}.contact small{color:var(--muted)}.mapbox{background:#263425;border-radius:13px;padding:13px;margin-top:10px}
+#orders[hidden],#loginCard[hidden],#app[hidden]{display:none}
+@media(min-width:600px){main{padding:24px}.hero h1{font-size:36px}.card{padding:20px}}
+</style></head>
 <body>
-<header><div class="brand">🐐 Ay<span>Bode</span> Delivery do Sertão</div><div class="tag">ÁREA DO ENTREGADOR</div></header>
+<header><div class="brand">🐐 Ay<span>Bode</span></div><span class="pill">ÁREA DO ENTREGADOR</span></header>
 <main>
-<section class="intro"><div><h1>Painel do entregador</h1><p>Retirada na loja, localização e contato da entrega em um só lugar.</p></div><div class="tag" id="gpsBadge">GPS não iniciado</div></section>
-<div class="grid">
-<section class="card">
-<h2>📍 Minha localização e rota</h2>
-<div class="map" id="map"><div class="map-inner"><div class="pin">📍</div><strong>Seu GPS aparecerá aqui</strong><small>Toque em “Ativar meu GPS” e autorize a localização no aparelho.</small></div></div>
-<div class="actions"><button id="gpsBtn">Ativar meu GPS</button><a class="action secondary" id="mapsLink" href="#" target="_blank" rel="noopener" style="display:none">Abrir rota no mapa</a></div>
-<div class="status" id="gpsStatus" aria-live="polite">A localização só será solicitada quando você tocar no botão.</div>
+<section class="hero"><h1>Suas entregas</h1><p>Área criada primeiro para celular. Você só recebe pedidos atribuídos à sua própria conta.</p></section>
+<section class="card" id="loginCard">
+<h2>Entrar na área do entregador</h2>
+<label class="field">E-mail<input id="email" type="email" autocomplete="username" placeholder="Seu e-mail"></label>
+<label class="field">Senha<input id="password" type="password" autocomplete="current-password" placeholder="Sua senha"></label>
+<div class="row"><button class="wide" id="login">Entrar</button></div><p class="status" id="loginStatus" aria-live="polite"></p>
 </section>
-<section class="card">
-<h2>🏪 Loja para retirar o pedido</h2>
-<div class="store-photo" id="storePhoto"><div class="placeholder">📷<br><strong>Foto da loja</strong><br><small>Imagem da loja de retirada aparecerá aqui.</small></div></div>
-<div class="store-meta"><strong id="storeName">Loja não informada</strong><p id="storeAddress">Endereço de retirada será exibido quando o pedido for atribuído.</p></div>
+<section id="app" hidden>
+<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><div><strong id="courierName">Entregador</strong><p class="muted">Sessão individual protegida</p></div><button class="secondary" id="logout">Sair</button></div></div>
+<div class="card"><h2>📍 Minha localização</h2><p class="muted">O GPS só será solicitado quando você tocar no botão. A localização não é enviada automaticamente para outras células.</p><button id="gps" class="wide">Ativar GPS nesta entrega</button><p class="status" id="gpsStatus"></p><a id="mapLink" class="btn secondary wide" hidden target="_blank" rel="noopener">Abrir localização no mapa</a></div>
+<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2>📦 Pedidos atribuídos</h2><button class="secondary" id="refresh">Atualizar</button></div><div id="orders"><p class="muted">Carregando entregas…</p></div><p class="status" id="ordersStatus"></p></div>
 </section>
-<section class="card">
-<h2>☎️ Contatos do pedido</h2>
-<div class="contact"><div><small>Contato da loja</small><strong id="storePhoneLabel">Aguardando pedido</strong></div><div class="actions"><a class="action secondary" id="storeCall" href="#" hidden>Ligar</a><a class="action" id="storeWhats" href="#" hidden>WhatsApp</a></div></div>
-<div class="contact"><div><small>Contato do cliente</small><strong id="clientName">Cliente não informado</strong><small id="clientPhoneLabel">O telefone aparecerá após receber um pedido.</small></div><div class="actions"><a class="action secondary" id="clientCall" href="#" hidden>Ligar</a><a class="action" id="clientWhats" href="#" hidden>WhatsApp</a></div></div>
-</section>
-<section class="card">
-<h2>📦 Dados da retirada e entrega</h2>
-<label>Número do pedido<input id="orderId" placeholder="Será preenchido pelo sistema" readonly></label>
-<label>Endereço de entrega<input id="deliveryAddress" placeholder="Será preenchido pelo pedido" readonly></label>
-<div class="note">Os dados reais do pedido, foto da loja e telefones serão carregados após o entregador entrar com sua conta e receber uma entrega. Esta página ainda está em modo de demonstração.</div>
-</section>
-</div>
-<p class="note">Privacidade: o GPS não fica ligado automaticamente. A localização é solicitada somente após ação do entregador e depende da permissão do navegador.</p>
 </main>
 <script>
-const gpsBtn=document.getElementById('gpsBtn'),gpsStatus=document.getElementById('gpsStatus'),gpsBadge=document.getElementById('gpsBadge'),map=document.getElementById('map'),mapsLink=document.getElementById('mapsLink');
-gpsBtn.addEventListener('click',()=>{
- if(!('geolocation' in navigator)){gpsStatus.textContent='Este aparelho/navegador não oferece GPS.';return}
- gpsBtn.disabled=true;gpsBtn.textContent='Localizando…';gpsStatus.textContent='Aguardando autorização do aparelho…';
- navigator.geolocation.getCurrentPosition(pos=>{
-  const {latitude,longitude,accuracy}=pos.coords;
-  gpsBadge.textContent='GPS ativo nesta consulta';gpsStatus.textContent='Localização obtida. Precisão aproximada: '+Math.round(accuracy)+' metros.';
-  map.innerHTML='<div class="map-inner"><div class="pin">🛵📍</div><strong>Localização capturada</strong><small>'+latitude.toFixed(5)+', '+longitude.toFixed(5)+'</small></div>';
-  mapsLink.href='https://www.google.com/maps?q='+latitude+','+longitude;mapsLink.style.display='inline-flex';
-  gpsBtn.disabled=false;gpsBtn.textContent='Atualizar meu GPS';
- },err=>{const msgs={1:'Permissão de localização negada. Autorize o GPS nas configurações do navegador.',2:'Não foi possível determinar sua localização.',3:'A localização demorou demais. Tente novamente.'};gpsStatus.textContent=msgs[err.code]||'Falha ao obter localização.';gpsBtn.disabled=false;gpsBtn.textContent='Tentar novamente';},{enableHighAccuracy:true,timeout:15000,maximumAge:5000});
-});
-</script>
-</body></html>
+const API='https://aybode-delivery-api.onrender.com';
+let token=sessionStorage.getItem('aybode_courier_token')||'';
+const $=id=>document.getElementById(id);
+async function request(path,options={}){const r=await fetch(API+path,{...options,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Falha de comunicação com o servidor.');return d}
+function showApp(user){$('loginCard').hidden=true;$('app').hidden=false;$('courierName').textContent=user?.fullName||'Entregador';loadOrders()}
+function safe(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function phoneLinks(phone,label){if(!phone)return '<span class="muted">Contato não cadastrado</span>';const p=String(phone).replace(/\D/g,'');return '<strong>'+safe(phone)+'</strong><div class="row" style="margin-top:8px"><a class="btn secondary" href="tel:'+p+'">Ligar '+label+'</a><a class="btn" target="_blank" rel="noopener" href="https://wa.me/'+p+'">WhatsApp</a></div>'}
+async function loadOrders(){ $('orders').innerHTML='<p class="muted">Buscando somente suas entregas atribuídas…</p>';try{const list=await request('/api/courier/orders');if(!Array.isArray(list)||!list.length){$('orders').innerHTML='<p class="muted">Nenhuma entrega atribuída no momento.</p>';return}
+$('orders').innerHTML=list.map(o=>'<article class="order"><span class="tag">'+safe(o.status)+'</span><h3>Pedido #'+safe(o.id)+'</h3><p><b>Retirada:</b> '+safe(o.shop?.name)+'<br>'+safe(o.shop?.address||'')+'</p><div class="contact"><small>Contato da loja</small>'+phoneLinks(o.shop?.phone,'da loja')+'</div><div class="contact"><small>Entrega para</small><strong>'+safe(o.customer?.name)+'</strong><p>'+safe(o.delivery_address)+'</p>'+phoneLinks(o.customer?.phone,'do cliente')+'</div><div class="contact"><small>Itens</small><p>'+((o.items||[]).map(i=>safe(i.quantity)+' × '+safe(i.name)).join('<br>'))+'</p></div><p><b>Valor do pedido:</b> R$ '+Number(o.total||0).toLocaleString('pt-BR',{minimumFractionDigits:2})+'</p><a class="btn wide" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(o.delivery_address||'')+'">Ver endereço no mapa</a></article>').join('')}
+catch(e){$('orders').innerHTML='';$('ordersStatus').textContent=e.message;if(/sessão|autenticação|inválida/i.test(e.message))logout()}}
+function logout(){token='';sessionStorage.removeItem('aybode_courier_token');$('app').hidden=true;$('loginCard').hidden=false;$('password').value=''}
+$('login').onclick=async()=>{ $('loginStatus').textContent='Validando acesso…';try{const d=await request('/api/auth/login',{method:'POST',body:JSON.stringify({email:$('email').value,password:$('password').value})});if(d.user?.role!=='entregador')throw new Error('Esta conta não é de entregador.');token=d.token;sessionStorage.setItem('aybode_courier_token',token);showApp(d.user)}catch(e){$('loginStatus').textContent=e.message}};
+$('logout').onclick=logout;$('refresh').onclick=loadOrders;
+$('gps').onclick=()=>{if(!navigator.geolocation){$('gpsStatus').textContent='GPS não disponível neste navegador.';return}$('gpsStatus').textContent='Aguardando permissão do aparelho…';navigator.geolocation.getCurrentPosition(p=>{const q=p.coords.latitude+','+p.coords.longitude;$('gpsStatus').textContent='Localização capturada. Não foi compartilhada automaticamente.';$('mapLink').href='https://www.google.com/maps?q='+q;$('mapLink').hidden=false},e=>{$('gpsStatus').textContent=e.code===1?'Permissão negada.': 'Não foi possível obter a localização.'},{enableHighAccuracy:true,timeout:15000})};
+if(token){request('/api/courier/orders').then(()=>showApp({fullName:'Entregador'})).catch(()=>logout())}
+</script></body></html>
