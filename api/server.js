@@ -132,9 +132,8 @@ app.post('/api/auth/login', async (req, res) => {
 // Public catalog: only approved stores and available products are exposed by RLS.
 app.get('/api/shops', async (_req, res) => {
   const { data, error } = await supabaseAnon
-    .from('shops')
-    .select('id,business_name,category,address,city,state,opening_hours,is_open')
-    .eq('is_open', true)
+    .from('shop_public_catalog')
+    .select('id,business_name,category,address,city,state,opening_hours,is_open,photo_url,phone')
     .order('business_name');
   if (error) return fail(res, error, 'Não foi possível carregar as lojas.');
   return res.json(data || []);
@@ -314,6 +313,14 @@ app.post('/api/orders', auth(['cliente']), async (req, res) => {
 app.get('/api/courier/orders', auth(['entregador']), async (req, res) => {
   const { data, error } = await req.supabase.rpc('courier_my_orders');
   if (error) return fail(res, error, 'Não foi possível carregar suas entregas.');
+  return res.json(Array.isArray(data) ? data : []);
+});
+
+// O consumidor consulta apenas os próprios pedidos; o telefone do entregador só
+// aparece depois que um entregador foi atribuído ao pedido.
+app.get('/api/customer/orders', auth(['cliente']), async (req, res) => {
+  const { data, error } = await req.supabase.rpc('customer_my_orders');
+  if (error) return fail(res, error, 'Não foi possível carregar seus pedidos.');
   return res.json(Array.isArray(data) ? data : []);
 });
 
