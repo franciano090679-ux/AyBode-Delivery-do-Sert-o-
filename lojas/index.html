@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101d2c">
+<title>AyBode | Célula das Lojas</title>
+<style>
+:root{--navy:#101d2c;--navy2:#1c3046;--gold:#e7b84b;--cream:#f7f5ef;--ink:#182536;--muted:#718096;--line:#e6e9ee;--wine:#831b22;--green:#176b43}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,Segoe UI,sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer}
+.top{background:var(--navy);color:white;padding:13px 24px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;position:sticky;top:0;z-index:5}.brand{display:flex;align-items:center;gap:10px;margin-right:auto}.brand img{width:45px;height:45px;object-fit:contain;background:white;border-radius:12px}.brand b{font-size:18px}.brand small{display:block;color:#c4ccd5;font-size:10px;letter-spacing:1px}.links{display:flex;gap:8px;flex-wrap:wrap}.links a{color:white;text-decoration:none;background:#263b51;border:1px solid #40536a;padding:8px 12px;border-radius:9px;font-size:12px;font-weight:750}.links a.active,.links a:hover{background:var(--gold);color:#172333;border-color:var(--gold)}
+main{max-width:1240px;margin:auto;padding:26px}.hero{background:linear-gradient(115deg,#fff,#fff4df);border:1px solid #eadfce;border-radius:20px;padding:25px;display:flex;align-items:center;justify-content:space-between;gap:20px}.eyebrow{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--wine);font-weight:900}.hero h1{font-size:clamp(28px,4vw,40px);line-height:1.1;margin:7px 0}.hero p{margin:0;color:var(--muted);max-width:720px}.mascot{width:112px;height:112px;object-fit:contain;background:#241e1a;border:2px solid var(--gold);border-radius:20px;padding:5px;flex:none}
+.notice{margin:16px 0;background:#fff8e8;border:1px solid #efdfbd;border-radius:12px;padding:13px;color:#745719;font-size:12px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:17px}.panel{background:white;border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 5px 20px #1a2a3b08}.panel h2{margin:0 0 5px;font-size:18px}.muted{color:var(--muted);font-size:12px;margin:0 0 15px}.field{display:grid;gap:6px;margin:12px 0}.field label{font-size:12px;font-weight:750}.field input,.field select,.field textarea{width:100%;border:1px solid #d8dee6;border-radius:10px;padding:11px;background:white}.field textarea{min-height:75px}.upload{border:1px dashed #b9c4d0;border-radius:12px;padding:15px;background:#fafbfd}.preview{display:flex;align-items:center;gap:12px;margin-top:10px;flex-wrap:wrap}.preview img{width:110px;height:82px;object-fit:cover;border-radius:10px;background:#edf0f4}.btn{border:0;border-radius:10px;background:var(--navy);color:white;padding:11px 15px;font-weight:800;font-size:12px}.btn.gold{background:var(--gold);color:#302617}.btn.light{background:#edf1f5;color:var(--navy)}.product-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.product{border:1px solid var(--line);border-radius:13px;overflow:hidden;background:#fff}.product img{width:100%;height:145px;object-fit:cover;background:#edf0f4}.product .info{padding:12px}.price{font-size:17px;font-weight:900;color:var(--navy)}.old{font-size:11px;color:#8993a0;text-decoration:line-through;margin-left:6px}.tag{display:inline-block;padding:4px 8px;border-radius:30px;background:#fff1d2;color:#855b0b;font-size:10px;font-weight:900}.banner-preview{min-height:125px;border-radius:14px;padding:20px;display:flex;align-items:center;justify-content:space-between;gap:12px;background:linear-gradient(120deg,#831b22,#b83a35);color:white}.banner-preview strong{font-size:24px;display:block}.banner-preview small{opacity:.85}.banner-preview img{width:95px;height:95px;object-fit:contain;background:#fff;border-radius:12px}.empty{border:1px dashed var(--line);padding:20px;text-align:center;color:var(--muted);border-radius:12px;font-size:12px}.foot{text-align:center;color:var(--muted);font-size:11px;padding:24px}
+@media(max-width:760px){.top{padding:12px}.links{width:100%;overflow:auto;flex-wrap:nowrap}.links a{white-space:nowrap}.hero{padding:18px}.mascot{width:70px;height:70px}.grid{grid-template-columns:1fr}main{padding:14px}.product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:430px){.product-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="top">
+<div class="brand"><img src="/assets/aybode-mascote.webp" alt="Mascote AyBode"><span><b>AyBode</b><small>CÉLULA DAS LOJAS</small></span></div>
+<nav class="links" aria-label="Navegação entre áreas"><a href="/owner.html">Central de Comando</a><a href="/celulas/index.html">Células Municipais</a><a class="active" href="/lojas/index.html">Célula das Lojas</a></nav>
+</header>
+<main>
+<section class="hero"><div><div class="eyebrow">Comércio local · AyBode Delivery do Sertão</div><h1>Célula das Lojas</h1><p>Área própria para apresentar cada estabelecimento, organizar fotos da fachada e dos produtos e preparar ofertas e banners de preço para divulgação no AyBode.</p></div><img class="mascot" src="/assets/aybode-mascote.webp" alt="Mascote oficial AyBode"></section>
+<div class="notice"><b>Protótipo visual aberto · sem senha.</b> As imagens e produtos adicionados nesta prévia ficam somente nesta sessão do navegador. Ainda não são enviados ao banco de dados nem publicados para clientes. O acesso real será vinculado à loja e à célula municipal autorizada.</div>
+<div class="grid">
+<section class="panel">
+<h2>Identificação da loja</h2><p class="muted">Dados de apresentação do estabelecimento no município.</p>
+<div class="field"><label for="storeName">Nome da loja</label><input id="storeName" placeholder="Ex.: Mercadinho do Sertão"></div>
+<div class="field"><label for="storeCity">Município / Estado</label><input id="storeCity" value="Tamboril do Piauí / PI"></div>
+<div class="field"><label for="storeDescription">Descrição curta</label><textarea id="storeDescription" placeholder="Conte um pouco sobre a loja e o que ela oferece"></textarea></div>
+<div class="field"><label for="storePhone">WhatsApp comercial</label><input id="storePhone" placeholder="(89) 99999-9999"></div>
+<div class="field"><label>Foto da fachada da loja</label><div class="upload"><input id="facadeFile" type="file" accept="image/*"><div class="preview"><img id="facadePreview" alt="Prévia da fachada" hidden><span id="facadeHint" class="muted">Selecione uma foto da fachada para visualizar aqui.</span></div></div></div>
+</section>
+<section class="panel">
+<h2>Banner de preço, promoção e oferta</h2><p class="muted">Monte uma chamada visual para destacar uma oferta da loja.</p>
+<div class="field"><label for="bannerType">Tipo de destaque</label><select id="bannerType"><option>Promoção</option><option>Oferta especial</option><option>Preço do dia</option><option>Novidade</option></select></div>
+<div class="field"><label for="bannerTitle">Título do banner</label><input id="bannerTitle" value="OFERTA ESPECIAL"></div>
+<div class="field"><label for="bannerText">Texto complementar</label><input id="bannerText" placeholder="Só hoje! Aproveite"></div>
+<div class="field"><label for="bannerPrice">Preço em destaque (R$)</label><input id="bannerPrice" type="number" min="0" step="0.01" placeholder="0,00"></div>
+<div class="field"><label for="bannerColor">Estilo do banner</label><select id="bannerColor"><option value="wine">Vermelho promocional</option><option value="gold">Dourado</option><option value="green">Verde oferta</option></select></div>
+<div id="bannerPreview" class="banner-preview"><div><small id="bannerTypeView">PROMOÇÃO</small><strong id="bannerTitleView">OFERTA ESPECIAL</strong><span id="bannerTextView">Sua oferta aparece aqui</span><strong id="bannerPriceView"></strong></div><img src="/assets/aybode-mascote.webp" alt="AyBode"></div>
+</section>
+<section class="panel wide">
+<h2>Fotos e cadastro de produtos</h2><p class="muted">Adicione foto, nome, preço normal e preço promocional. Os cartões aparecem na prévia abaixo.</p>
+<div class="grid" style="margin-top:0">
+<div class="field"><label for="productName">Nome do produto</label><input id="productName" placeholder="Ex.: Arroz tipo 1, 1 kg"></div>
+<div class="field"><label for="productPhoto">Foto do produto</label><input id="productPhoto" type="file" accept="image/*"></div>
+<div class="field"><label for="productPrice">Preço normal (R$)</label><input id="productPrice" type="number" min="0" step="0.01" placeholder="0,00"></div>
+<div class="field"><label for="productOffer">Preço de oferta (R$), se houver</label><input id="productOffer" type="number" min="0" step="0.01" placeholder="Opcional"></div>
+</div>
+<button id="addProduct" class="btn">Adicionar produto à prévia</button><div id="productMessage" class="muted" role="status" style="margin-top:9px"></div>
+<div id="productGrid" class="product-grid" style="margin-top:14px"><div class="empty" style="grid-column:1/-1">Os produtos adicionados aparecerão aqui.</div></div>
+</section>
+<section class="panel wide">
+<h2>Vitrine da loja</h2><p class="muted">Prévia de como a apresentação da loja poderá ser organizada para os clientes.</p>
+<div class="row" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><img id="storeFacadeCard" src="/assets/aybode-mascote.webp" alt="Fachada da loja" style="width:130px;height:95px;object-fit:cover;border-radius:12px;background:#eee"><div><h2 id="storeNameView">Sua loja aparecerá aqui</h2><p id="storeDescriptionView" class="muted">Descrição e município da loja</p><span id="storeCityView" class="tag">Tamboril do Piauí / PI</span></div></div>
+</section>
+</div>
+<footer class="foot">AyBode Delivery do Sertão · Célula das Lojas · Protótipo visual</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const money=v=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(v||0));
+function previewFile(inputId,imgId,hintId){$(inputId).addEventListener("change",()=>{const f=$(inputId).files?.[0];if(!f)return;if(!f.type.startsWith("image/"))return;const reader=new FileReader();reader.onload=()=>{$(imgId).src=reader.result;$(imgId).hidden=false;if(hintId)$(hintId).hidden=true;if(imgId==="facadePreview")$("storeFacadeCard").src=reader.result;};reader.readAsDataURL(f);});}
+previewFile("facadeFile","facadePreview","facadeHint");
+function updateStore(){const n=$("storeName").value.trim();$("storeNameView").textContent=n||"Sua loja aparecerá aqui";$("storeDescriptionView").textContent=$("storeDescription").value.trim()||"Descrição e município da loja";$("storeCityView").textContent=$("storeCity").value.trim()||"Município / Estado";}
+["storeName","storeDescription","storeCity"].forEach(id=>$(id).addEventListener("input",updateStore));
+function updateBanner(){const type=$("bannerType").value,title=$("bannerTitle").value.trim()||type,text=$("bannerText").value.trim()||"Sua oferta aparece aqui",price=$("bannerPrice").value;const colors={wine:"linear-gradient(120deg,#831b22,#b83a35)",gold:"linear-gradient(120deg,#b17b13,#e7b84b)",green:"linear-gradient(120deg,#176b43,#35a36d)"};$("bannerPreview").style.background=colors[$("bannerColor").value];$("bannerTypeView").textContent=type.toUpperCase();$("bannerTitleView").textContent=title;$("bannerTextView").textContent=text;$("bannerPriceView").textContent=price?money(price):"";}
+["bannerType","bannerTitle","bannerText","bannerPrice","bannerColor"].forEach(id=>$(id).addEventListener("input",updateBanner));
+$("addProduct").addEventListener("click",()=>{const name=$("productName").value.trim(),price=$("productPrice").value,offer=$("productOffer").value,file=$("productPhoto").files?.[0];if(!name||!price){$("productMessage").textContent="Informe o nome e o preço normal do produto.";return;}const add=src=>{const card=document.createElement("article");card.className="product";const img=document.createElement("img");img.alt="Foto de "+name;img.src=src||"/assets/aybode-mascote.webp";const info=document.createElement("div");info.className="info";const title=document.createElement("b");title.textContent=name;const p=document.createElement("div");p.className="price";p.textContent=offer?money(offer):money(price);if(offer){const old=document.createElement("span");old.className="old";old.textContent=money(price);p.append(old);const tag=document.createElement("span");tag.className="tag";tag.textContent="OFERTA";info.append(tag);}info.append(title,p);card.append(img,info);const grid=$("productGrid");if(grid.querySelector(".empty"))grid.replaceChildren();grid.append(card);$("productMessage").textContent="Produto adicionado somente à prévia desta sessão.";};if(file&&file.type.startsWith("image/")){const reader=new FileReader();reader.onload=()=>add(reader.result);reader.readAsDataURL(file);}else add("");$("productName").value="";$("productPrice").value="";$("productOffer").value="";$("productPhoto").value="";});
+updateStore();updateBanner();
+</script>
+</body></html>
