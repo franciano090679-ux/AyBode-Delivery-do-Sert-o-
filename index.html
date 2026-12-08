@@ -65,6 +65,15 @@ body:before{content:"";position:fixed;inset:0;background:url('/assets/aybode-mas
 .app-mascot-card:after{z-index:1;color:#fff4}
 @media(max-width:760px){body:before{background-size:52vw;opacity:.035}.app-mascot-card{min-height:260px}.app-mascot-card img{max-height:260px}}
 
+
+/* Correção visual do consumidor: remover o quadro preto e destacar o mascote */
+#aplicativo.app-home{background:linear-gradient(180deg,rgba(250,244,231,.93),rgba(238,220,190,.92)),url('/assets/aybode-mascote.webp?v=2') center/cover fixed}
+#aplicativo .app-welcome-copy{background:rgba(255,250,240,.94);backdrop-filter:blur(5px)}
+#aplicativo .app-mascot-card{background:linear-gradient(135deg,#d8b16e,#a86f39 48%,#526447);border:3px solid #e9b746;min-height:330px;box-shadow:0 20px 42px rgba(55,38,21,.25)}
+#aplicativo .app-mascot-card:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(22,34,27,.04),rgba(22,34,27,.24)),radial-gradient(ellipse at 50% 100%,#344b35 0 24%,transparent 25%);z-index:0}
+#aplicativo .app-mascot-card img{width:100%;height:100%;max-height:315px;object-fit:contain;background:transparent;filter:drop-shadow(0 16px 18px rgba(30,20,10,.5));z-index:2}
+@media(max-width:760px){#aplicativo.app-home{background-attachment:scroll}#aplicativo .app-mascot-card{min-height:285px}#aplicativo .app-mascot-card img{max-height:270px}}
+
 </style>
 </head>
 <body>
@@ -90,7 +99,7 @@ body:before{content:"";position:fixed;inset:0;background:url('/assets/aybode-mas
  </nav>
  <div class="app-welcome">
   <div class="app-welcome-copy"><div class="overline">Bem-vindo ao aplicativo</div><h2>O Sertão pertinho de você. <span>Peça pelo AyBode!</span></h2><p>Encontre mercados, lanches, padarias, farmácias e negócios da nossa terra. Um aplicativo feito para conectar clientes, lojistas e entregadores de Tamboril do Piauí.</p><div><a class="btn gold" href="#categorias">Começar a explorar →</a></div></div>
-  <div class="app-mascot-card"><img src="/assets/aybode-identidade.jpg?v=5" alt="Mascote oficial AyBode Delivery do Sertão"></div>
+  <div class="app-mascot-card"><img src="/assets/aybode-mascote.webp?v=2" alt="Mascote oficial AyBode Delivery do Sertão"></div>
  </div>
  <div class="app-shortcuts">
   <button class="app-shortcut" type="button" data-app-tab="lojas"><span class="emoji">🛍️</span><span><b>Encontrar lojas</b><small>Comércio da cidade</small></span></button>
