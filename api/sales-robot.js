@@ -188,7 +188,7 @@ export function registerSalesRobot(app) {
     const { data: authData, error: authError } = await userClient.auth.getUser(token);
     if (authError || !authData?.user) return res.sendStatus(401);
     const { data: profile } = await userClient.from('users')
-      .select('id,role,status').eq('email', authData.user.email.toLowerCase()).maybeSingle();
+      .select('id,role,status,auth_user_id').eq('email', authData.user.email.toLowerCase()).eq('auth_user_id', authData.user.id).maybeSingle();
     if (!profile || profile.role !== 'vendedor' || profile.status !== 'approved') return res.sendStatus(403);
     const { data: seller, error } = await userClient.from('salespeople')
       .select('id,referral_code,status,city_cells(city,state),city_collaborators(full_name)')
@@ -224,8 +224,8 @@ export function registerSalesRobot(app) {
     const { data: authData, error: authError } = await userClient.auth.getUser(token);
     if (authError || !authData?.user) return res.sendStatus(401);
     const { data: adminProfile } = await userClient.from('users')
-      .select('id,role,status').eq('email', authData.user.email.toLowerCase()).maybeSingle();
-    if (!adminProfile || adminProfile.role !== 'admin' || adminProfile.status !== 'approved') return res.sendStatus(403);
+      .select('id,email,role,status,auth_user_id').eq('email', authData.user.email.toLowerCase()).eq('auth_user_id', authData.user.id).maybeSingle();
+    if (!adminProfile || adminProfile.role !== 'admin' || adminProfile.status !== 'approved' || adminProfile.email.toLowerCase() !== 'angelessolucoes2026@gmail.com') return res.sendStatus(403);
     if (!admin) return res.status(503).json({ error: 'Configuração administrativa do servidor pendente.' });
     const userId = Number(req.body?.userId);
     const cellId = Number(req.body?.cellId);
@@ -268,8 +268,8 @@ export function registerSalesRobot(app) {
     const { data: authData, error: authError } = await userClient.auth.getUser(token);
     if (authError || !authData?.user) return res.sendStatus(401);
     const { data: adminProfile } = await userClient.from('users')
-      .select('id,role,status').eq('email', authData.user.email.toLowerCase()).maybeSingle();
-    if (!adminProfile || adminProfile.role !== 'admin' || adminProfile.status !== 'approved') return res.sendStatus(403);
+      .select('id,email,role,status,auth_user_id').eq('email', authData.user.email.toLowerCase()).eq('auth_user_id', authData.user.id).maybeSingle();
+    if (!adminProfile || adminProfile.role !== 'admin' || adminProfile.status !== 'approved' || adminProfile.email.toLowerCase() !== 'angelessolucoes2026@gmail.com') return res.sendStatus(403);
     if (!admin) return res.status(503).json({ error: 'Configuração administrativa do servidor pendente.' });
     const sellerId = Number(req.params.id);
     const status = clean(req.body?.status);
