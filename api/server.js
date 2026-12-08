@@ -72,6 +72,7 @@ function auth(roles = []) {
       if (!profile) return res.status(403).json({ error: 'Perfil AyBode não encontrado ou não vinculado à sessão autenticada.' });
       if (profile.auth_user_id !== data.user.id) return res.status(403).json({ error: 'Vínculo de identidade inválido.' });
       if (profile.status !== 'approved') return res.status(403).json({ error: 'Cadastro pendente ou bloqueado.' });
+      if (profile.role === 'admin' && profile.email.toLowerCase() !== 'angelessolucoes2026@gmail.com') return res.status(403).json({ error: 'Acesso administrativo exclusivo do proprietário.' });
       // AyBode: todas as contas administrativas aprovadas compartilham os poderes de administrador.
       if (roles.length && !roles.includes(profile.role)) {
         return res.status(403).json({ error: 'Acesso não permitido para este perfil.' });
@@ -126,7 +127,7 @@ app.post('/api/auth/login', async (req, res) => {
     .select('id,email,role,full_name,status')
     .eq('auth_user_id', data.user.id)
     .maybeSingle();
-  if (profileError || !profile || profile.status !== 'approved') {
+  if (profileError || !profile || profile.status !== 'approved' || (profile.role === 'admin' && profile.email.toLowerCase() !== 'angelessolucoes2026@gmail.com')) {
     await client.auth.signOut();
     return res.status(403).json({ error: 'Conta não aprovada ou perfil AyBode não vinculado.' });
   }
