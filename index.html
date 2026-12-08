@@ -55,6 +55,16 @@ footer{background:#241e1a;color:#f8eee0;padding:40px 0 20px}.footer-grid{display
 .app-note{background:#fff7e8;border:1px solid #efdfbd;color:#755528;border-radius:12px;padding:11px 13px;font-size:11px;margin-top:14px}
 @media(max-width:760px){.app-home{padding:18px 0 38px}.app-top{align-items:flex-start}.app-brand img{width:56px;height:56px}.app-brand b{font-size:19px}.app-top-actions .city{display:none}.app-welcome{grid-template-columns:1fr}.app-mascot-card{min-height:165px}.app-mascot-card img{max-height:175px}.app-shortcuts{grid-template-columns:repeat(2,1fr);gap:8px}.app-shortcut{padding:12px 10px;gap:8px}.app-shortcut .emoji{width:36px;height:36px}.role-grid{grid-template-columns:1fr}.brand-kit{grid-template-columns:1fr}.app-panel{padding:17px}}
 
+
+/* Assinatura visual permanente AyBode: mascote presente em todas as telas */
+body{position:relative;isolation:isolate}
+body:before{content:"";position:fixed;inset:0;background:url('/assets/aybode-mascote.webp') no-repeat right 4vw bottom 3vh/ min(31vw,360px);opacity:.045;pointer-events:none;z-index:-1}
+.app-mascot-card{min-height:285px;background:radial-gradient(circle at 76% 16%,#f6d27a 0 5%,transparent 5.5%),linear-gradient(165deg,transparent 0 42%,#9a6a3c 43% 55%,transparent 56%),linear-gradient(180deg,#d6ad6b 0%,#b17a43 46%,#53634b 47%,#263e35 100%);border:2px solid #e9b746;box-shadow:0 18px 38px rgba(55,38,21,.2)}
+.app-mascot-card:before{content:"";position:absolute;left:-5%;right:-5%;bottom:-5px;height:40%;background:linear-gradient(160deg,transparent 0 28%,#73502f 29% 49%,transparent 50%),linear-gradient(12deg,#334b38 0 44%,transparent 45%);opacity:.7}
+.app-mascot-card img{max-height:290px;filter:drop-shadow(0 14px 18px #20150c88);z-index:2}
+.app-mascot-card:after{z-index:1;color:#fff4}
+@media(max-width:760px){body:before{background-size:52vw;opacity:.035}.app-mascot-card{min-height:260px}.app-mascot-card img{max-height:260px}}
+
 </style>
 </head>
 <body>
