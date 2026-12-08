@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#9b1b1f">
+<title>AyBode | Aplicativo móvel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--vin:#9b1b1f;--ouro:#e8b545;--terra:#231f1c;--areia:#fbf6ee;--txt:#2b2622;--mut:#746a60;--line:#eadfce;--ok:#187447;--bad:#a11d24;--shadow:0 14px 36px rgba(35,31,28,.09}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--areia);color:var(--txt);font-family:"DM Sans",system-ui,sans-serif;line-height:1.5}button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{opacity:.55;cursor:not-allowed}h1,h2,h3,h4{font-family:"Bricolage Grotesque",sans-serif;line-height:1.08;letter-spacing:-.02em;margin:0}p{margin:.45rem 0}.top{position:sticky;top:0;z-index:10;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:10px max(16px,env(safe-area-inset-left))}.brand{display:flex;align-items:center;gap:10px;min-width:0}.brand img{width:46px;height:46px;object-fit:cover;border:2px solid var(--ouro);border-radius:13px}.brand strong{display:block;font:800 1.2rem "Bricolage Grotesque";color:var(--vin)}.brand small{display:block;color:var(--mut);font-size:.72rem}.top-spacer{flex:1}.status-dot{width:9px;height:9px;border-radius:50%;background:#bbb;display:inline-block;margin-right:6px}.status-dot.online{background:#23945c}.wrap{width:min(100%,920px);margin:auto;padding:20px 16px 108px}.hero{background:var(--terra);color:#fff;border-radius:22px;padding:22px;display:grid;grid-template-columns:1fr 112px;gap:12px;align-items:center;overflow:hidden;box-shadow:var(--shadow)}.hero h1{font-size:clamp(1.65rem,6vw,2.45rem);margin-bottom:8px}.hero h1 span{color:var(--ouro)}.hero p{color:#eadfce;font-size:.94rem;max-width:35em}.hero img{width:112px;height:112px;object-fit:cover;border-radius:18px;border:2px solid var(--ouro)}.role-switch{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:18px 0}.role-switch button{border:1px solid var(--line);background:#fff;color:var(--txt);padding:13px 10px;border-radius:14px;font-weight:800;box-shadow:0 3px 0 rgba(35,31,28,.04)}.role-switch button[aria-pressed=true]{background:var(--vin);border-color:var(--vin);color:#fff}.role-switch small{display:block;font-size:.72rem;font-weight:500;opacity:.82}.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:var(--shadow);margin:14px 0}.card h2{font-size:1.45rem;color:var(--vin);margin-bottom:6px}.muted{color:var(--mut)}.field{display:grid;gap:5px;margin:11px 0}.field label{font-size:.88rem;font-weight:700}.field input,.field textarea,.field select{width:100%;border:1px solid #d9cdbd;border-radius:11px;padding:12px 13px;background:#fff;color:var(--txt);min-height:47px}.field textarea{min-height:76px;resize:vertical}.field input:focus,.field textarea:focus,.field select:focus{outline:3px solid rgba(155,27,31,.15);border-color:var(--vin)}.primary,.secondary,.danger{border:0;border-radius:12px;padding:13px 16px;font-weight:800}.primary{background:var(--ouro);color:var(--terra);box-shadow:0 4px 0 #b98a1f}.secondary{background:#fff;color:var(--vin);border:1px solid var(--vin)}.danger{background:#fff1f0;color:var(--bad);border:1px solid #efc4c1}.full{width:100%}.inline-actions{display:flex;gap:8px;flex-wrap:wrap}.inline-actions>*{flex:1}.auth-tabs{display:flex;gap:8px;margin:14px 0}.auth-tabs button{flex:1;border:1px solid var(--line);background:var(--areia);border-radius:10px;padding:10px;font-weight:700}.auth-tabs button[aria-pressed=true]{background:var(--vin);border-color:var(--vin);color:#fff}.message{padding:11px 13px;border-radius:11px;background:#f5f0e8;color:var(--mut);font-size:.9rem;margin-top:12px;min-height:24px}.message.error{background:#fff1f0;color:var(--bad)}.message.success{background:#eaf6ef;color:var(--ok)}.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:22px 0 10px}.section-head h2{font-size:1.45rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.shop,.product,.order{background:#fff;border:1px solid var(--line);border-radius:15px;padding:15px}.shop h3,.product h3,.order h3{color:var(--vin);font-size:1.12rem;margin-bottom:5px}.shop p,.product p,.order p{font-size:.9rem;color:var(--mut)}.shop button,.product button,.order button{margin-top:10px}.price{font-weight:800;color:var(--terra);font-size:1.1rem}.tag{display:inline-flex;align-items:center;padding:5px 9px;border-radius:999px;background:#f4ead9;color:var(--terra);font-size:.75rem;font-weight:800}.tag.ok{background:#eaf6ef;color:var(--ok)}.tag.warn{background:#fff4df;color:#8a5a00}.tag.bad{background:#fff1f0;color:var(--bad)}.cart-line{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.cart-line:last-child{border:0}.qty{display:flex;align-items:center;gap:8px}.qty button{margin:0;padding:4px 10px;min-width:32px;border:1px solid var(--line);border-radius:8px;background:#fff;font-weight:800}.total{font-size:1.15rem;font-weight:800;margin:12px 0}.hidden{display:none!important}.account-head{display:flex;align-items:center;gap:12px}.avatar{width:46px;height:46px;border-radius:14px;background:#f4ead9;display:grid;place-items:center;font-size:1.4rem}.bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:9;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:9px 8px calc(9px + env(safe-area-inset-bottom));box-shadow:0 -8px 22px rgba(35,31,28,.06)}.bottom-nav button{border:0;background:transparent;color:var(--mut);font-size:.75rem;font-weight:700;padding:5px 8px}.bottom-nav button span{display:block;font-size:1.2rem}.bottom-nav button.active{color:var(--vin)}.foot{text-align:center;color:var(--mut);font-size:.78rem;padding:22px 8px}.loading{opacity:.7}.password-wrap{position:relative}.password-wrap input{padding-right:105px}.password-toggle{position:absolute;right:7px;top:7px;border:0;background:transparent;color:var(--vin);font-size:.78rem;font-weight:800;padding:7px}.map-link{display:inline-block;margin-top:7px;color:var(--vin);font-weight:800;text-decoration:none}.empty{padding:18px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:13px}
+@media(min-width:700px){.wrap{padding-top:28px}.hero{padding:30px 34px;grid-template-columns:1fr 145px}.hero img{width:145px;height:145px}.card{padding:22px}.bottom-nav{max-width:560px;left:50%;transform:translateX(-50%);border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0}}
+@media(max-width:390px){.hero{grid-template-columns:1fr 82px;padding:17px}.hero img{width:82px;height:82px}.hero p{font-size:.85rem}.wrap{padding-left:12px;padding-right:12px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><img src="assets/aybode-mascote.webp" alt="Mascote AyBode"><div><strong>AyBode</strong><small>Delivery do Sertão</small></div></div>
+  <div class="top-spacer"></div>
+  <small id="connection"><i class="status-dot"></i>Conectando</small>
+</header>
+<main class="wrap">
+  <section class="hero">
+    <div><h1>Seu Sertão, <span>mais perto.</span></h1><p>Peça no comércio local ou faça suas entregas com praticidade e segurança.</p></div>
+    <img src="assets/aybode-identidade.jpg" alt="Identidade visual AyBode">
+  </section>
+
+  <div class="role-switch" aria-label="Escolha sua área">
+    <button id="customerMode" aria-pressed="true">🛍️ Consumidor<small>Comprar e acompanhar pedidos</small></button>
+    <button id="courierMode" aria-pressed="false">🛵 Entregador<small>Entregas e disponibilidade</small></button>
+  </div>
+
+  <section id="authCard" class="card">
+    <h2 id="authTitle">Bem-vindo ao AyBode!</h2>
+    <p id="authIntro" class="muted">Entre para encontrar lojas e fazer seu pedido.</p>
+    <div class="auth-tabs" id="authTabs">
+      <button id="loginTab" aria-pressed="true">Entrar</button>
+      <button id="signupTab" aria-pressed="false">Criar conta</button>
+    </div>
+    <form id="loginForm">
+      <div class="field"><label for="loginEmail">E-mail</label><input id="loginEmail" type="email" autocomplete="username" required placeholder="seuemail@exemplo.com"></div>
+      <div class="field"><label for="loginPassword">Senha</label><div class="password-wrap"><input id="loginPassword" type="password" autocomplete="current-password" required minlength="10" placeholder="Sua senha"><button class="password-toggle" type="button" data-toggle="loginPassword">Mostrar</button></div></div>
+      <button class="primary full" type="submit">Entrar com segurança</button>
+    </form>
+    <form id="signupForm" class="hidden">
+      <div class="field"><label for="signupName">Nome completo</label><input id="signupName" required autocomplete="name" minlength="3"></div>
+      <div class="field"><label for="signupPhone">Telefone / WhatsApp</label><input id="signupPhone" required autocomplete="tel" inputmode="tel" placeholder="(00) 00000-0000"></div>
+      <div class="field"><label for="signupEmail">E-mail</label><input id="signupEmail" type="email" required autocomplete="email"></div>
+      <div class="field"><label for="signupPassword">Crie uma senha (mínimo 10 caracteres)</label><div class="password-wrap"><input id="signupPassword" type="password" required minlength="10" autocomplete="new-password"><button class="password-toggle" type="button" data-toggle="signupPassword">Mostrar</button></div></div>
+      <button class="primary full" type="submit">Criar minha conta</button>
+      <p class="muted" style="font-size:.8rem">A conta do consumidor será vinculada ao cadastro seguro do AyBode. Confirme seu e-mail se o sistema solicitar.</p>
+    </form>
+    <div id="authMessage" class="message" role="status">Carregando conexão segura...</div>
+  </section>
+
+  <section id="customerArea" class="hidden">
+    <div class="card">
+      <div class="account-head"><div class="avatar">🛍️</div><div><h2 id="customerGreeting">Olá!</h2><p class="muted">Encontre o que precisa no comércio da sua cidade.</p></div></div>
+      <div class="section-head"><h2>Lojas abertas</h2><button id="refreshShops" class="secondary">Atualizar</button></div>
+      <div id="shopsList" class="grid"><div class="empty">Carregando lojas...</div></div>
+    </div>
+    <div id="productsSection" class="card hidden">
+      <div class="section-head"><div><h2 id="productsTitle">Produtos</h2><p class="muted">Escolha os itens do seu pedido.</p></div><button id="backToShops" class="secondary">Voltar</button></div>
+      <div id="productsList" class="grid"></div>
+    </div>
+    <div id="cartSection" class="card hidden">
+      <h2>Seu carrinho</h2><div id="cartItems"></div><div id="cartTotal" class="total"></div>
+      <form id="checkoutForm">
+        <div class="field"><label for="deliveryStreet">Endereço completo de entrega</label><input id="deliveryStreet" required autocomplete="street-address" placeholder="Rua, número, bairro"></div>
+        <div class="field"><label for="deliveryReference">Ponto de referência</label><input id="deliveryReference" required placeholder="Ex.: perto da praça, casa de muro azul"></div>
+        <div class="field"><label for="deliveryCity">Município / UF</label><input id="deliveryCity" required value="Tamboril do Piauí - PI"></div>
+        <div class="field"><label for="customerNote">Observação para a loja (opcional)</label><textarea id="customerNote" placeholder="Detalhes do pedido"></textarea></div>
+        <p class="muted" style="font-size:.84rem">Pagamento disponível nesta etapa: Pix. O valor do frete será informado conforme a operação da entrega.</p>
+        <button id="placeOrder" class="primary full" type="submit">Confirmar pedido</button>
+      </form>
+      <div id="orderMessage" class="message" role="status"></div>
+    </div>
+    <div class="card">
+      <div class="section-head"><h2>Meus pedidos</h2><button id="refreshCustomerOrders" class="secondary">Atualizar</button></div>
+      <div id="customerOrders" class="grid"><div class="empty">Entre para consultar seus pedidos.</div></div>
+    </div>
+  </section>
+
+  <section id="courierArea" class="hidden">
+    <div class="card">
+      <div class="account-head"><div class="avatar">🛵</div><div><h2 id="courierGreeting">Central do entregador</h2><p class="muted">Sua jornada de entregas começa aqui.</p></div></div>
+      <div class="section-head"><h2>Disponibilidade</h2><span id="availabilityTag" class="tag warn">Não atualizada</span></div>
+      <p class="muted">Fique disponível quando puder receber e realizar entregas. A distribuição dos pedidos continua sob controle do administrador.</p>
+      <div class="inline-actions"><button id="goAvailable" class="primary">Ficar disponível</button><button id="goOffline" class="secondary">Ficar offline</button></div>
+      <div id="courierMessage" class="message" role="status"></div>
+    </div>
+    <div class="card">
+      <div class="section-head"><h2>Minhas entregas</h2><button id="refreshCourierOrders" class="secondary">Atualizar</button></div>
+      <p class="muted">Aqui aparecem somente entregas atribuídas à sua conta pelo administrador.</p>
+      <div id="courierOrders" class="grid"><div class="empty">Carregando entregas...</div></div>
+    </div>
+  </section>
+
+  <section id="accountArea" class="card hidden">
+    <div class="section-head"><h2>Minha conta</h2><span id="profileRole" class="tag">Perfil</span></div>
+    <p id="profileDetails" class="muted"></p>
+    <button id="logoutButton" class="danger full">Sair da conta</button>
+  </section>
+  <div class="foot">AyBode Delivery do Sertão · Comércio local, com cuidado e confiança.</div>
+</main>
+<nav id="bottomNav" class="bottom-nav hidden" aria-label="Navegação">
+  <button id="navHome" class="active"><span>⌂</span>Início</button>
+  <button id="navOrders"><span>▣</span>Pedidos</button>
+  <button id="navAccount"><span>◉</span>Conta</button>
+</nav>
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.0";
+const SUPABASE_URL = "https://iwzhskkgytnmqzbghnsc.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_YiiTkQGb2OnNxrVOKnKm3A_4fsE0G_6";
+const API_URL = "https://aybode-delivery-api.onrender.com";
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true }
+});
+let session = null, profile = null, mode = "cliente", selectedShop = null;
+const cart = new Map();
+const $ = id => document.getElementById(id);
+const money = value => new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(value||0));
+const safe = value => String(value ?? "");
+const statusLabels = {
+  pending:"Aguardando confirmação da loja", confirmed:"Pedido confirmado",
+  preparing:"Em preparação", ready_for_pickup:"Pronto para retirada",
+  out_for_delivery:"Saiu para entrega", delivered:"Entregue", cancelled:"Cancelado"
+};
+function message(id,text,type=""){const el=$(id);if(!el)return;el.textContent=text;el.className="message"+(type?" "+type:"");}
+function node(tag,cls,txt){const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;return el;}
+function setConnection(ok,text){$("connection").innerHTML="";const dot=node("i","status-dot"+(ok?" online":""));$("connection").append(dot,document.createTextNode(text));}
+function showAuth(text=""){ $("authCard").classList.remove("hidden");$("customerArea").classList.add("hidden");$("courierArea").classList.add("hidden");$("accountArea").classList.add("hidden");$("bottomNav").classList.add("hidden");if(text)message("authMessage",text); }
+function showApp(){
+  $("authCard").classList.add("hidden");$("accountArea").classList.remove("hidden");$("bottomNav").classList.remove("hidden");
+  $("profileRole").textContent=profile.role==="cliente"?"Consumidor":"Entregador";
+  $("profileDetails").textContent=profile.full_name+" · "+profile.email;
+  if(profile.role==="cliente"){ $("customerArea").classList.remove("hidden");$("courierArea").classList.add("hidden");$("customerGreeting").textContent="Olá, "+profile.full_name.split(" ")[0]+"!";loadShops();loadCustomerOrders(); }
+  else if(profile.role==="entregador"){ $("courierArea").classList.remove("hidden");$("customerArea").classList.add("hidden");$("courierGreeting").textContent="Olá, "+profile.full_name.split(" ")[0]+"!";loadCourierOrders(); }
+  else { showAuth("Este aplicativo é destinado aos perfis Consumidor e Entregador. Use o acesso correspondente à sua função.");return; }
+}
+async function api(path,options={}){
+  if(!session?.access_token)throw new Error("Sua sessão expirou. Entre novamente.");
+  const response=await fetch(API_URL+path,{...options,headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token,...(options.headers||{})}});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(result.error||"Não foi possível concluir a operação.");
+  return result;
+}
+async function loadProfile(user){
+  const {data,error}=await supabase.from("users").select("id,email,role,full_name,status").eq("auth_user_id",user.id).maybeSingle();
+  if(error||!data){await supabase.auth.signOut();session=null;profile=null;showAuth("Não localizamos o perfil AyBode vinculado a esta conta. Se acabou de criar a conta, confirme o e-mail e tente novamente.");return;}
+  profile=data;
+  if(data.status!=="approved"){showAuth("Seu cadastro está aguardando aprovação. O acesso às funções será liberado após a análise.");return;}
+  if(mode==="cliente"&&data.role!=="cliente"||mode==="entregador"&&data.role!=="entregador"){
+    showAuth("Esta conta está cadastrada como "+(data.role==="cliente"?"Consumidor":data.role==="entregador"?"Entregador":data.role)+". Selecione a área correspondente para entrar.");
+    return;
+  }
+  showApp();
+}
+function setMode(next){
+  mode=next;
+  $("customerMode").setAttribute("aria-pressed",String(next==="cliente"));
+  $("courierMode").setAttribute("aria-pressed",String(next==="entregador"));
+  $("authTitle").textContent=next==="cliente"?"Bem-vindo ao AyBode!":"Área do entregador";
+  $("authIntro").textContent=next==="cliente"?"Entre para encontrar lojas e fazer seu pedido.":"Entre com a conta de entregador aprovada pelo administrador.";
+  $("signupTab").classList.toggle("hidden",next!=="cliente");
+  $("signupForm").classList.add("hidden");$("loginForm").classList.remove("hidden");
+  $("loginTab").setAttribute("aria-pressed","true");$("signupTab").setAttribute("aria-pressed","false");
+  if(!profile)showAuth();
+}
+$("customerMode").addEventListener("click",()=>setMode("cliente"));
+$("courierMode").addEventListener("click",()=>setMode("entregador"));
+$("loginTab").addEventListener("click",()=>{$("loginForm").classList.remove("hidden");$("signupForm").classList.add("hidden");$("loginTab").setAttribute("aria-pressed","true");$("signupTab").setAttribute("aria-pressed","false");});
+$("signupTab").addEventListener("click",()=>{$("signupForm").classList.remove("hidden");$("loginForm").classList.add("hidden");$("signupTab").setAttribute("aria-pressed","true");$("loginTab").setAttribute("aria-pressed","false");});
+document.querySelectorAll("[data-toggle]").forEach(btn=>btn.addEventListener("click",()=>{const input=$(btn.dataset.toggle);const visible=input.type==="password";input.type=visible?"text":"password";btn.textContent=visible?"Ocultar":"Mostrar";}));
+$("loginForm").addEventListener("submit",async e=>{
+  e.preventDefault();message("authMessage","Verificando seu acesso...");
+  const {data,error}=await supabase.auth.signInWithPassword({email:$("loginEmail").value.trim().toLowerCase(),password:$("loginPassword").value});
+  if(error){message("authMessage","Não foi possível entrar. Confira o e-mail e a senha.", "error");return;}
+  session=data.session;await loadProfile(data.user);
+});
+$("signupForm").addEventListener("submit",async e=>{
+  e.preventDefault();message("authMessage","Criando sua conta...");
+  const fullName=$("signupName").value.trim(),phone=$("signupPhone").value.trim(),email=$("signupEmail").value.trim().toLowerCase(),password=$("signupPassword").value;
+  if(password.length<10){message("authMessage","Use uma senha com pelo menos 10 caracteres.","error");return;}
+  const {data,error}=await supabase.auth.signUp({email,password,options:{data:{full_name:fullName,phone},emailRedirectTo:window.location.href.split("#")[0]}});
+  if(error){message("authMessage",error.message||"Não foi possível criar a conta.","error");return;}
+  session=data.session;
+  if(data.session&&data.user)await loadProfile(data.user);
+  else message("authMessage","Cadastro recebido. Confirme seu e-mail para ativar a conta e depois entre no AyBode.","success");
+});
+async function loadShops(){
+  const target=$("shopsList");target.replaceChildren(node("div","empty","Carregando lojas..."));
+  try{const shops=await fetch(API_URL+"/api/shops").then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||"Falha ao consultar lojas.");return d;});
+    target.replaceChildren();
+    if(!shops.length){target.append(node("div","empty","Ainda não há lojas abertas e aprovadas. Volte mais tarde para conferir."));return;}
+    for(const shop of shops){const card=node("article","shop");card.append(node("h3","",shop.business_name),node("p","",safe(shop.category||"Comércio local")+" · "+safe(shop.city)+" - "+safe(shop.state)),node("p","",shop.address||"Endereço não informado"));const tag=node("span","tag"+(shop.is_open?" ok":" warn"),shop.is_open?"Aberta":"Fechada");card.append(tag);if(shop.photo_url){const img=node("img","");img.src=shop.photo_url;img.alt="";img.loading="lazy";img.style="width:100%;height:130px;object-fit:cover;border-radius:10px;margin-top:10px";card.append(img);}const btn=node("button","secondary full","Ver produtos");btn.disabled=!shop.is_open;btn.addEventListener("click",()=>loadProducts(shop));card.append(btn);target.append(card);}
+  }catch(err){target.replaceChildren(node("div","empty",err.message));}
+}
+async function loadProducts(shop){
+  selectedShop=shop;$("productsSection").classList.remove("hidden");$("productsTitle").textContent=shop.business_name;$("productsList").replaceChildren(node("div","empty","Carregando produtos..."));
+  $("productsSection").scrollIntoView({behavior:"smooth",block:"start"});
+  try{const products=await fetch(API_URL+"/api/shops/"+encodeURIComponent(shop.id)+"/products").then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||"Falha ao carregar produtos.");return d;});
+    $("productsList").replaceChildren();
+    if(!products.length){$("productsList").append(node("div","empty","Esta loja ainda não cadastrou produtos disponíveis."));return;}
+    for(const product of products){const card=node("article","product");card.append(node("h3","",product.name));if(product.description)card.append(node("p","",product.description));card.append(node("div","price",money(product.price)));if(product.stock_quantity!==null&&Number(product.stock_quantity)<=0){card.append(node("span","tag bad","Sem estoque"));}else{const btn=node("button","primary full","Adicionar ao carrinho");btn.addEventListener("click",()=>{const key=Number(product.id),old=cart.get(key);if(old)old.quantity++;else cart.set(key,{productId:key,name:product.name,price:Number(product.price),quantity:1});renderCart();});card.append(btn);}if(product.image_url){const img=node("img","");img.src=product.image_url;img.alt=product.name;img.loading="lazy";img.style.width="100%";img.style.height="145px";img.style.objectFit="cover";img.style.borderRadius="10px";card.prepend(img);} $("productsList").append(card);}
+  }catch(err){$("productsList").replaceChildren(node("div","empty",err.message));}
+}
+function renderCart(){
+  const target=$("cartItems");target.replaceChildren();let total=0;
+  if(!cart.size){$("cartSection").classList.add("hidden");return;}
+  $("cartSection").classList.remove("hidden");
+  for(const [id,item] of cart){total+=item.price*item.quantity;const line=node("div","cart-line");const info=node("div");info.append(node("strong","",item.name),node("p","muted",money(item.price)+" cada"));const controls=node("div","qty");const minus=node("button","","−");minus.type="button";minus.setAttribute("aria-label","Diminuir quantidade");minus.addEventListener("click",()=>{item.quantity--;if(item.quantity<=0)cart.delete(id);renderCart();});const count=node("span","",String(item.quantity));const plus=node("button","","+");plus.type="button";plus.setAttribute("aria-label","Aumentar quantidade");plus.addEventListener("click",()=>{item.quantity++;renderCart();});controls.append(minus,count,plus);line.append(info,controls);target.append(line);}
+  $("cartTotal").textContent="Subtotal: "+money(total);
+}
+$("checkoutForm").addEventListener("submit",async e=>{
+  e.preventDefault();if(!selectedShop||!cart.size)return;
+  const btn=$("placeOrder");btn.disabled=true;btn.textContent="Enviando pedido...";
+  const address=[$("deliveryStreet").value.trim(),"Referência: "+$("deliveryReference").value.trim(),$("deliveryCity").value.trim()].join(" · ");
+  try{const result=await api("/api/orders",{method:"POST",body:JSON.stringify({shopId:selectedShop.id,items:[...cart.values()].map(({productId,quantity})=>({productId,quantity})),deliveryAddress:address,customerNote:$("customerNote").value.trim(),paymentMethod:"pix"})});
+    cart.clear();renderCart();$("checkoutForm").reset();$("deliveryCity").value="Tamboril do Piauí - PI";message("orderMessage","Pedido #"+(result.order?.id||"recebido")+" enviado! A loja precisa confirmar.","success");await loadCustomerOrders();
+  }catch(err){message("orderMessage",err.message,"error");}finally{btn.disabled=false;btn.textContent="Confirmar pedido";}
+});
+async function loadCustomerOrders(){
+  const target=$("customerOrders");target.replaceChildren(node("div","empty","Consultando seus pedidos..."));
+  try{const orders=await api("/api/customer/orders");target.replaceChildren();if(!orders.length){target.append(node("div","empty","Você ainda não fez pedidos."));return;}
+    for(const order of orders){const card=node("article","order");card.append(node("h3","","Pedido #"+order.id+" · "+money(order.total)));card.append(node("p","",statusLabels[order.status]||safe(order.status)));if(order.delivery_address)card.append(node("p","",order.delivery_address));if(order.business_name)card.append(node("p","",order.business_name));const tag=node("span","tag "+(order.status==="delivered"?"ok":order.status==="cancelled"?"bad":"warn"),statusLabels[order.status]||safe(order.status));card.append(tag);target.append(card);}
+  }catch(err){target.replaceChildren(node("div","empty",err.message));}
+}
+async function setAvailability(value){
+  message("courierMessage","Atualizando disponibilidade...");
+  try{await api("/api/courier/availability",{method:"PATCH",body:JSON.stringify({availability:value})});$("availabilityTag").textContent=value==="available"?"Disponível":"Offline";$("availabilityTag").className="tag "+(value==="available"?"ok":"warn");message("courierMessage",value==="available"?"Você está disponível. Aguarde uma entrega atribuída pelo administrador.":"Você está offline e não receberá novas entregas.","success");}
+  catch(err){message("courierMessage",err.message,"error");}
+}
+$("goAvailable").addEventListener("click",()=>setAvailability("available"));
+$("goOffline").addEventListener("click",()=>setAvailability("offline"));
+async function loadCourierOrders(){
+  const target=$("courierOrders");target.replaceChildren(node("div","empty","Carregando entregas atribuídas..."));
+  try{const orders=await api("/api/courier/orders");target.replaceChildren();if(!orders.length){target.append(node("div","empty","Nenhuma entrega atribuída no momento. Quando o administrador liberar uma entrega para você, ela aparecerá aqui."));return;}
+    for(const order of orders){const card=node("article","order");card.append(node("h3","","Entrega #"+order.id+" · "+money(order.total)));card.append(node("p","",statusLabels[order.status]||safe(order.status)));if(order.business_name)card.append(node("p","", "Loja: "+order.business_name));if(order.delivery_address){card.append(node("p","",order.delivery_address));const link=node("a","map-link","Abrir endereço no Google Maps ↗");link.href="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(order.delivery_address);link.target="_blank";link.rel="noopener noreferrer";card.append(link);}
+      const tag=node("span","tag "+(order.status==="delivered"?"ok":"warn"),statusLabels[order.status]||safe(order.status));card.append(tag);
+      let next=null,label="";
+      if(order.status==="ready_for_pickup"){next="out_for_delivery";label="Iniciar entrega";}
+      else if(order.status==="out_for_delivery"){next="delivered";label="Confirmar entrega";}
+      if(next){const btn=node("button","primary full",label);btn.addEventListener("click",async()=>{btn.disabled=true;try{await api("/api/orders/"+encodeURIComponent(order.id)+"/status",{method:"PATCH",body:JSON.stringify({status:next,note:next==="delivered"?"Entrega concluída pelo entregador":"Entregador iniciou a rota"})});message("courierMessage",next==="delivered"?"Entrega concluída!":"Entrega iniciada. Boa rota!","success");await loadCourierOrders();}catch(err){message("courierMessage",err.message,"error");btn.disabled=false;}});card.append(btn);}
+      target.append(card);
+    }
+  }catch(err){target.replaceChildren(node("div","empty",err.message));}
+}
+$("refreshShops").addEventListener("click",loadShops);
+$("backToShops").addEventListener("click",()=>$("productsSection").classList.add("hidden"));
+$("refreshCustomerOrders").addEventListener("click",loadCustomerOrders);
+$("refreshCourierOrders").addEventListener("click",loadCourierOrders);
+$("logoutButton").addEventListener("click",async()=>{await supabase.auth.signOut();session=null;profile=null;cart.clear();setMode(mode);showAuth("Você saiu da sua conta.");});
+$("navHome").addEventListener("click",()=>{ $("navHome").classList.add("active");$("navOrders").classList.remove("active");$("navAccount").classList.remove("active");(profile?.role==="cliente"?$("customerArea"):$("courierArea")).scrollIntoView({behavior:"smooth"});});
+$("navOrders").addEventListener("click",()=>{ $("navOrders").classList.add("active");$("navHome").classList.remove("active");$("navAccount").classList.remove("active");(profile?.role==="cliente"?$("customerOrders"):$("courierOrders")).scrollIntoView({behavior:"smooth"});});
+$("navAccount").addEventListener("click",()=>{ $("navAccount").classList.add("active");$("navHome").classList.remove("active");$("navOrders").classList.remove("active");$("accountArea").scrollIntoView({behavior:"smooth"});});
+supabase.auth.onAuthStateChange((_event,newSession)=>{session=newSession;});
+(async()=>{
+  try{const response=await fetch(API_URL+"/health",{cache:"no-store"});const data=await response.json();setConnection(response.ok&&data.ok,"Sistema conectado");}
+  catch{setConnection(false,"Conexão indisponível");}
+  const {data}=await supabase.auth.getSession();session=data.session;
+  if(session?.user){const {data:userData}=await supabase.auth.getUser();if(userData?.user)await loadProfile(userData.user);else showAuth("Entre novamente para continuar.");}
+  else showAuth("Entre com seu e-mail e senha para continuar.");
+})();
+</script>
+</body>
+</html>
