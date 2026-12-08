@@ -72,10 +72,7 @@ function auth(roles = []) {
       if (!profile) return res.status(403).json({ error: 'Perfil AyBode não encontrado ou não vinculado à sessão autenticada.' });
       if (profile.auth_user_id !== data.user.id) return res.status(403).json({ error: 'Vínculo de identidade inválido.' });
       if (profile.status !== 'approved') return res.status(403).json({ error: 'Cadastro pendente ou bloqueado.' });
-      // AyBode: o papel de administrador é exclusivo do proprietário da plataforma.
-      if (profile.role === 'admin' && profile.email.toLowerCase() !== 'angelessolucoes2026@gmail.com') {
-        return res.status(403).json({ error: 'A Central do Proprietário é exclusiva do proprietário da plataforma.' });
-      }
+      // AyBode: todas as contas administrativas aprovadas compartilham os poderes de administrador.
       if (roles.length && !roles.includes(profile.role)) {
         return res.status(403).json({ error: 'Acesso não permitido para este perfil.' });
       }
