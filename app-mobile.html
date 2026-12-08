@@ -27,7 +27,7 @@
     <img src="assets/aybode-identidade.jpg" alt="Identidade visual AyBode">
   </section>
 
-  <div class="role-switch" aria-label="Escolha sua área">
+  <div id="roleSwitch" class="role-switch" aria-label="Escolha sua área">
     <button id="customerMode" aria-pressed="true">🛍️ Consumidor<small>Comprar e acompanhar pedidos</small></button>
     <button id="courierMode" aria-pressed="false">🛵 Entregador<small>Entregas e disponibilidade</small></button>
   </div>
@@ -131,7 +131,7 @@ const statusLabels = {
 function message(id,text,type=""){const el=$(id);if(!el)return;el.textContent=text;el.className="message"+(type?" "+type:"");}
 function node(tag,cls,txt){const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;return el;}
 function setConnection(ok,text){$("connection").innerHTML="";const dot=node("i","status-dot"+(ok?" online":""));$("connection").append(dot,document.createTextNode(text));}
-function showAuth(text=""){ $("authCard").classList.remove("hidden");$("customerArea").classList.add("hidden");$("courierArea").classList.add("hidden");$("accountArea").classList.add("hidden");$("bottomNav").classList.add("hidden");if(text)message("authMessage",text); }
+function showAuth(text=""){ $("authCard").classList.remove("hidden");$("roleSwitch").classList.remove("hidden");$("customerArea").classList.add("hidden");$("courierArea").classList.add("hidden");$("accountArea").classList.add("hidden");$("bottomNav").classList.add("hidden");if(text)message("authMessage",text); }
 function showApp(){
   $("authCard").classList.add("hidden");$("accountArea").classList.remove("hidden");$("bottomNav").classList.remove("hidden");
   $("profileRole").textContent=profile.role==="cliente"?"Consumidor":"Entregador";
@@ -219,7 +219,7 @@ $("checkoutForm").addEventListener("submit",async e=>{
   const btn=$("placeOrder");btn.disabled=true;btn.textContent="Enviando pedido...";
   const address=[$("deliveryStreet").value.trim(),"Referência: "+$("deliveryReference").value.trim(),$("deliveryCity").value.trim()].join(" · ");
   try{const result=await api("/api/orders",{method:"POST",body:JSON.stringify({shopId:selectedShop.id,items:[...cart.values()].map(({productId,quantity})=>({productId,quantity})),deliveryAddress:address,customerNote:$("customerNote").value.trim(),paymentMethod:"pix"})});
-    cart.clear();renderCart();$("checkoutForm").reset();$("deliveryCity").value="Tamboril do Piauí - PI";message("orderMessage","Pedido #"+(result.order?.id||"recebido")+" enviado! A loja precisa confirmar.","success");await loadCustomerOrders();
+    cart.clear();renderCart();$("checkoutForm").reset();$("deliveryCity").value="Tamboril do Piauí - PI";message("orderMessage","Pedido #"+(result.order?.id||result.order?.order_id||"recebido")+" enviado! A loja precisa confirmar.","success");await loadCustomerOrders();
   }catch(err){message("orderMessage",err.message,"error");}finally{btn.disabled=false;btn.textContent="Confirmar pedido";}
 });
 async function loadCustomerOrders(){
