@@ -405,11 +405,42 @@ app.patch('/api/admin/orders/:id/assign-courier', auth(['admin']), async (req, r
   const orderId = numericId(req.params.id);
   const courierId = numericId(req.body?.courierId);
   if (!orderId || !courierId) return res.status(400).json({ error: 'Pedido e entregador são obrigatórios.' });
-  const { data, error } = await req.supabase.rpc('admin_assign_delivery', {
+  const { data, error } = await req.supabase.rpc('collaborator_offer_delivery', {
     p_order_id: orderId,
     p_courier_id: courierId
   });
-  if (error) return fail(res, error, 'Não foi possível atribuir a entrega.');
+  if (error) return fail(res, error, 'Não foi possível enviar a oferta ao entregador.');
+  return res.status(201).json(data);
+});
+
+app.post('/api/collaborator/orders/:id/offer-courier', auth(['admin','celula','colaborador']), async (req, res) => {
+  const orderId = numericId(req.params.id);
+  const courierId = numericId(req.body?.courierId);
+  if (!orderId || !courierId) return res.status(400).json({ error: 'Pedido e entregador são obrigatórios.' });
+  const { data, error } = await req.supabase.rpc('collaborator_offer_delivery', {
+    p_order_id: orderId,
+    p_courier_id: courierId
+  });
+  if (error) return fail(res, error, 'Não foi possível enviar a oferta ao entregador.');
+  return res.status(201).json(data);
+});
+
+app.get('/api/courier/offers', auth(['entregador']), async (req, res) => {
+  const { data, error } = await req.supabase.rpc('courier_delivery_offers');
+  if (error) return fail(res, error, 'Não foi possível carregar ofertas.');
+  return res.json((data || []).map(row => ({ offerId: row.offer_id, deliveryFee: row.delivery_fee })));
+});
+
+app.post('/api/courier/offers/:id/respond', auth(['entregador']), async (req, res) => {
+  const offerId = numericId(req.params.id);
+  if (!offerId || typeof req.body?.accept !== 'boolean') {
+    return res.status(400).json({ error: 'Informe a oferta e escolha aceitar ou recusar.' });
+  }
+  const { data, error } = await req.supabase.rpc('courier_respond_delivery', {
+    p_offer_id: offerId,
+    p_accept: req.body.accept
+  });
+  if (error) return fail(res, error, 'Não foi possível responder à oferta.');
   return res.json(data);
 });
 
