@@ -362,12 +362,12 @@ app.patch('/api/admin/orders/:id/assign-courier', auth(['admin']), async (req, r
   const orderId = numericId(req.params.id);
   const courierId = numericId(req.body?.courierId);
   if (!orderId || !courierId) return res.status(400).json({ error: 'Pedido e entregador são obrigatórios.' });
-  const { data, error } = await req.supabase.rpc('admin_assign_delivery', {
+  const { data, error } = await req.supabase.rpc('collaborator_offer_delivery', {
     p_order_id: orderId,
     p_courier_id: courierId
   });
-  if (error) return fail(res, error, 'Não foi possível atribuir a entrega.');
-  return res.json(data);
+  if (error) return fail(res, error, 'Não foi possível enviar a oferta ao entregador.');
+  return res.status(201).json(data);
 });
 
 app.patch('/api/orders/:id/status', auth(['admin','lojista','entregador']), async (req, res) => {
