@@ -17,6 +17,8 @@
 /* Interface oficial do entregador */
 body{background:#fbf6ee}.top{padding:12px max(18px,env(safe-area-inset-left))}.brand img{border-radius:50%;object-fit:cover}.official-hero{background:linear-gradient(115deg,#8f171d,#5e1117);border:1px solid #a52b2e;min-height:178px;grid-template-columns:1fr 116px;border-radius:24px}.official-hero h1{font-size:clamp(1.75rem,6vw,2.55rem)}.hero-kicker{font-size:.68rem;letter-spacing:.14em;font-weight:900;color:#f4d48d}.official-hero img{border-radius:50%;background:#fff4df;object-fit:contain;padding:5px;border:3px solid #e8b545}#customerArea{display:none!important}.offer-card{border:2px solid #e8b545;border-radius:20px;padding:22px;text-align:center}.offer-label{font-size:.8rem;color:#6d6257}.offer-fee{font-size:clamp(2.5rem,12vw,3.5rem);color:#8f171d}.offer-actions{margin-top:12px}.offer-actions .primary{background:#21804d;color:#fff;box-shadow:none}.offer-actions .danger{background:#fff0ef;color:#a52c31;border:1px solid #e8b6b2;font-weight:900}.courier-hero p{max-width:28em}
 
+/* Segurança: entregadores são cadastrados e liberados somente pelos colaboradores. */
+#roleSwitch,#signupTab,#signupForm,.auth-tabs{display:none!important}
 </style>
 </head>
 <body>
@@ -165,7 +167,7 @@ function setMode(next){
   $("customerMode").setAttribute("aria-pressed",String(next==="cliente"));
   $("courierMode").setAttribute("aria-pressed",String(next==="entregador"));
   $("authTitle").textContent=next==="cliente"?"Bem-vindo ao AyBode!":"Área do entregador";
-  $("authIntro").textContent=next==="cliente"?"Entre para encontrar lojas e fazer seu pedido.":"Entre com a conta de entregador aprovada pelo administrador.";
+  $("authIntro").textContent=next==="cliente"?"Acesso exclusivo para entregadores cadastrados e liberados pela equipe AyBode.":"Entre com a conta de entregador aprovada pelo administrador.";
   $("signupTab").classList.add("hidden");
   $("signupForm").classList.add("hidden");$("loginForm").classList.remove("hidden");
   $("loginTab").setAttribute("aria-pressed","true");$("signupTab").setAttribute("aria-pressed","false");
