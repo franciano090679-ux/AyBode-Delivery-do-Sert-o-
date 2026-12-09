@@ -312,6 +312,7 @@ app.patch('/api/orders/:id/status', auth(['admin','lojista','entregador']), asyn
       await client.query('ROLLBACK'); return res.status(403).json({ error:'Etapa não permitida para este perfil.' });
     }
     const updated = await client.query('UPDATE orders SET status=$1,updated_at=NOW() WHERE id=$2 RETURNING *', [next,req.params.id]);
+    if (isCourier && next==='delivered') await client.query("UPDATE couriers SET availability='available' WHERE user_id=$1",[req.user.id]);
     await client.query('INSERT INTO order_events(order_id,actor_user_id,old_status,new_status,note) VALUES($1,$2,$3,$4,$5)',
       [req.params.id,req.user.id,o.status,next,clean(req.body?.note)||null]);
     await client.query('INSERT INTO audit_log(actor_user_id,action,entity,entity_id) VALUES($1,$2,$3,$4)',
@@ -322,11 +323,37 @@ app.patch('/api/orders/:id/status', auth(['admin','lojista','entregador']), asyn
     await client.query('ROLLBACK'); res.status(500).json({ error:'Falha ao atualizar pedido.' });
   } finally { client.release(); }
 });
+app.get('/api/courier/orders', auth(['entregador']), async (req,res) => {
+  try {
+    const courierQ = await pool.query('SELECT id,availability FROM couriers WHERE user_id=$1',[req.user.id]);
+    if (!courierQ.rowCount) return res.status(404).json({error:'Perfil de entregador não encontrado.'});
+    const courier = courierQ.rows[0];
+    const ordersQ = await pool.query(`
+      SELECT o.id,o.status,o.total,o.delivery_fee,o.delivery_address,o.customer_note,o.created_at,
+        jsonb_build_object('name',s.business_name,'address',s.address,'phone',su.phone) AS shop,
+        jsonb_build_object('name',cu.full_name,'phone',cu.phone) AS customer,
+        COALESCE((SELECT jsonb_agg(jsonb_build_object('name',oi.product_name,'quantity',oi.quantity) ORDER BY oi.id)
+          FROM order_items oi WHERE oi.order_id=o.id),'[]'::jsonb) AS items
+      FROM orders o
+      JOIN shops s ON s.id=o.shop_id
+      JOIN users su ON su.id=s.user_id
+      JOIN customers c ON c.id=o.customer_id
+      JOIN users cu ON cu.id=c.user_id
+      WHERE o.courier_id=$1 OR (o.courier_id IS NULL AND o.status='ready_for_pickup' AND $2='available')
+      ORDER BY CASE WHEN o.courier_id=$1 THEN 0 ELSE 1 END,o.created_at DESC
+      LIMIT 100
+    `,[courier.id,courier.availability]);
+    res.set('Cache-Control','no-store').json({availability:courier.availability,orders:ordersQ.rows});
+  } catch {
+    res.status(500).json({error:'Não foi possível carregar suas entregas.'});
+  }
+});
+
 app.post('/api/courier/orders/:id/accept', auth(['entregador']), async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const courier = await client.query('SELECT id FROM couriers WHERE user_id=$1 AND availability<>\'offline\'', [req.user.id]);
+    const courier = await client.query('SELECT id FROM couriers WHERE user_id=$1 AND availability=\'available\'', [req.user.id]);
     if (!courier.rowCount) { await client.query('ROLLBACK'); return res.status(403).json({ error:'Ative sua disponibilidade antes de aceitar entregas.' }); }
     const q = await client.query(`UPDATE orders SET courier_id=$1,status='out_for_delivery',updated_at=NOW()
       WHERE id=$2 AND courier_id IS NULL AND status='ready_for_pickup' RETURNING *`, [courier.rows[0].id,req.params.id]);
