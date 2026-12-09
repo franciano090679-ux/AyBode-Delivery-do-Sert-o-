@@ -154,7 +154,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('.modal-backdrop.
 $('#mobileMenu').addEventListener('click',()=>$('#categorias').scrollIntoView({behavior:'smooth'}));
 $('#year').textContent=new Date().getFullYear();
 
-$('[data-app-tab]').forEach(tab=>tab.addEventListener('click',()=>{const key=tab.dataset.appTab;$('[data-app-tab]').forEach(t=>t.classList.toggle('active',t===tab));$('[data-app-panel]').forEach(panel=>panel.classList.toggle('active',panel.dataset.appPanel===key));const panel=$('[data-app-panel="'+key+'"]');if(panel)panel.scrollIntoView({behavior:'smooth',block:'nearest'});else if(key==='descobrir')$('#aplicativo').scrollIntoView({behavior:'smooth'});}));
+$$('[data-app-tab]').forEach(tab=>tab.addEventListener('click',()=>{const key=tab.dataset.appTab;$$('[data-app-tab]').forEach(t=>t.classList.toggle('active',t===tab));$('[data-app-panel]').forEach(panel=>panel.classList.toggle('active',panel.dataset.appPanel===key));const panel=$('[data-app-panel="'+key+'"]');if(panel)panel.scrollIntoView({behavior:'smooth',block:'nearest'});else if(key==='descobrir')$('#aplicativo').scrollIntoView({behavior:'smooth'});}));
 $('[data-app-panel]').forEach(panel=>{if(panel.dataset.appPanel==='descobrir')panel.classList.add('active')});
 
 $('#categorySearch').addEventListener('input',e=>{const q=e.target.value.toLocaleLowerCase('pt-BR');$$('.category').forEach(card=>card.hidden=!card.textContent.toLocaleLowerCase('pt-BR').includes(q))});
