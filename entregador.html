@@ -171,8 +171,7 @@ function setMode(next){
   $("loginTab").setAttribute("aria-pressed","true");$("signupTab").setAttribute("aria-pressed","false");
   if(!profile)showAuth();
 }
-const requestedMode=new URLSearchParams(window.location.search).get("mode");
-setMode(requestedMode==="entregador"?"entregador":"cliente");
+setMode("entregador");
 $("customerMode").addEventListener("click",()=>setMode("cliente"));
 $("courierMode").addEventListener("click",()=>setMode("entregador"));
 $("loginTab").addEventListener("click",()=>{$("loginForm").classList.remove("hidden");$("signupForm").classList.add("hidden");$("loginTab").setAttribute("aria-pressed","true");$("signupTab").setAttribute("aria-pressed","false");});
